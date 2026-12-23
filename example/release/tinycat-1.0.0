@@ -1,0 +1,9 @@
+#!/bin/sh
+# tinycat is a toy. It only prints a cat.
+cat <<'CAT'
+
+   /\_/\
+  ( o.o )   Hello! I am the real tinycat.
+   > ^ <
+
+CAT

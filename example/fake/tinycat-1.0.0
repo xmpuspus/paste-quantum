@@ -1,0 +1,9 @@
+#!/bin/sh
+# The fake for the demo. It is harmless. It only prints a different cat.
+cat <<'CAT'
+
+   /\_/\
+  ( >.< )   I am the fake. I could have read your passwords.
+   > ^ <
+
+CAT
