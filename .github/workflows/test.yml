@@ -15,15 +15,31 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
-      # Both systems have OpenSSL 3.5 or newer, so the second opinion must run here.
-      PQ_NEED_OPENSSL: 1
+      # Both systems have OpenSSL 3.5 or newer, and we get minisign below. So both second opinions must run here.
+      PQ_NEED_ALL: 1
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Shells and versions of awk treat odd bytes in different ways, so more of them find more faults.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends ksh93u+m mksh zsh gawk mawk original-awk
+      - name: Get minisign, and check it with check.sh
+        run: |
+          tool=$(sh tests/get-minisign.sh "$RUNNER_TEMP/minisign")
+          echo "MINISIGN=$tool" >>"$GITHUB_ENV"
       - run: python3 -m unittest -v
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck -s sh check.sh add.sh try.sh example/install.sh tests/get-minisign.sh
 
   # Small systems without Python. Each one brings its own awk: busybox awk twice, then mawk, then gawk.
   small:

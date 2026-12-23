@@ -4,10 +4,10 @@ Source demo/look.tape
 Set Height 650
 
 Hide
-Type ". demo/stage.sh && mkdir box && cp check.sh box && cp -R release-page box/real && cp -R fake box/fake && mv box/real/*.sig box/tinycat.sig"
+Type ". demo/stage.sh && mkdir box && cp check.sh box && cp -R release-page box/real && cp -R fake box/fake && mv box/real/*.minisig2 box/tinycat.minisig2"
 Enter
 Sleep 1500ms
-Type "export KEY=$(sed -n 's/^PQ_OWNER=//p' install.sh); clear"
+Type "export KEY=$(sed -n 's/^PQ_OWNER=//p' install.sh | tr -d '\042'); clear"
 Enter
 Sleep 500ms
 Type `docker run --rm -it --network none -e KEY -e PS1='\[\033[1;38;2;201;168;119m\]$\[\033[0m\] ' -v $PWD/box:/demo:ro -w /demo busybox sh`
@@ -25,15 +25,15 @@ Type "uname; ls"
 Sleep 200ms
 Enter
 Sleep 1200ms
-Type "which openssl gpg python3 || echo 'none of them is here'"
+Type "which minisign openssl gpg || echo 'none of them is here'"
 Sleep 300ms
 Enter
 Sleep 1800ms
-Type "sh check.sh $KEY real/tinycat-1.0.0 tinycat.sig"
+Type "sh check.sh $KEY real/tinycat-1.0.0 tinycat.minisig2"
 Sleep 300ms
 Enter
 Sleep 3s
-Type "sh check.sh $KEY fake/tinycat-1.0.0 tinycat.sig"
+Type "sh check.sh $KEY fake/tinycat-1.0.0 tinycat.minisig2"
 Sleep 300ms
 Enter
 Sleep 5s

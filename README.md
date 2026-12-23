@@ -2,7 +2,7 @@
 
 **A post-quantum check that you can paste.**
 
-Paste 90 lines of shell into your install script. If somebody swaps your download for a fake, the install stops. Your users do not install anything extra.
+Paste 114 lines of shell into your install script. If somebody swaps your download for a fake, the install stops. You sign with [minisign](https://jedisct1.github.io/minisign/). Your users do not install anything extra.
 
 See it on your own computer. This does not install anything, and you can [read it first](try.sh):
 
@@ -22,53 +22,53 @@ With a signature, the script can refuse the fake. You sign each release with a s
 
 ## You add it in three steps
 
-Signing needs OpenSSL 3.5 or newer. On a Mac, run `brew install openssl`. Your users do not need it.
+Signing needs minisign 2 or newer. On a Mac, run `brew install minisign`. For Linux and Windows, get it from [its release page](https://github.com/jedisct1/minisign/releases). Your users do not need it.
 
 **1. Make your key. You do this once.**
 
 ```sh
-git clone https://github.com/xmpuspus/paste-quantum
-cd paste-quantum
-sh sign.sh new
+minisign -G
 ```
 
-You choose a password. Your secret key goes into `~/.paste-quantum/secret.pem`. Keep a copy of that file and its password in a safe place, such as a password manager. Never put it on GitHub.
+You choose a password. Your secret key goes into `~/.minisign/minisign2.key`. Keep a copy of that file and its password in a safe place, such as a password manager. Never put it on GitHub. Your public key goes into `minisign2.pub`, in the folder where you are.
 
 **2. Add the check to your install script. You do this once.**
 
 ```sh
-sh sign.sh add path/to/your/install.sh
+git clone https://github.com/xmpuspus/paste-quantum
+sh paste-quantum/add.sh path/to/your/install.sh minisign2.pub
 ```
 
-This puts your public key and the 90 lines at the top of your script. They do nothing until you call them. Find the line that downloads your file, and add two lines after it:
+This puts your public key and the 114 lines at the top of your script. They do nothing until you call them. Find the line that downloads your file, and add two lines after it:
 
 ```sh
-curl -fsSL "$url" -o "$file"            # you have this line already
-curl -fsSL "$url.sig" -o "$file.sig"    # new: get the signature
-pq_check "$PQ_OWNER" "$file" "$file.sig" "${url##*/}" || exit 1    # new: stop if it is a fake
+# You have this line already. The two new lines get the signature, and stop if the file is a fake.
+curl -fsSL "$url" -o "$file"
+{ curl -fsSL "$url.minisig2" -o "$file.minisig2" &&
+  pq_check "$PQ_OWNER" "$file" "$file.minisig2" "${url##*/}"; } || { rm -f "$file"; exit 1; }
 ```
 
 - `$url` is the address of your download, and `$file` is the place where you save it. Use your own names.
 - `PQ_OWNER` is your public key. Step 2 already set it.
-- `${url##*/}` is the last part of the address, for example `myapp-1.0.0.tar.gz`. The signature covers this name too. If your address ends in something like `?download=1`, write the file name there yourself.
+- `${url##*/}` is the last part of the address, for example `myapp-1.0.0-linux.tar.gz`. The signature covers this name too.
 
-Check the file before anything opens it. If the same line downloads and unpacks, for example with `| tar` or `&& tar`, split it into two lines. The check goes between them.
+Check the file before anything opens it, and before you remove an old version. Try to keep the lines out of `( )`, `$( )` and pipes. There, a BAD still deletes the fake, but `exit 1` ends only that part, and the rest of your script runs on.
 
-Put the two lines where `exit 1` ends the whole script. Inside `( )`, `$( )` or a pipe, it ends only that part, and the install goes on.
+Does your script use `| tar`, `wget` or many files? [Copy a recipe for it](docs/recipes.md).
 
 **3. Sign each release.**
 
 ```sh
-sh sign.sh path/to/myapp-1.0.0.tar.gz
+minisign -Sm myapp-1.0.0-linux.tar.gz myapp-1.0.0-mac.tar.gz
 ```
 
-This writes `myapp-1.0.0.tar.gz.sig` next to your file. Upload both files to the same GitHub release.
+This writes a `.minisig2` file next to each file. Upload all of them to the same release. If GitHub Actions makes your release, let it make a draft. Then add the `.minisig2` files and publish. While a signature is missing, installs stop.
 
-Put the version in the file name. Then nobody can rename an old release to make it look new.
+Put your project, the version and the system in the file name. Then nobody can pass off an old release, or the file of your other project, as this one.
 
-Sign on your own computer, and not in GitHub Actions. If GitHub has your secret key, a stolen GitHub login can use it.
+Sign the file that you built. If GitHub built it, compare its checksum with the build log first.
 
-**Then test it once.** Make a copy of your install script, and change one character of `PQ_OWNER` in the copy. Run the copy. It must say BAD or STOP, and it must not install anything.
+**Then test it once.** Make a copy of your install script, and change the last letter of `PQ_OWNER` in the copy. Run the copy. It must say BAD, and it must not install anything.
 
 Here is [a finished script](example/install.sh), and [the same script before](example/install-without-check.sh).
 
@@ -81,12 +81,32 @@ Here is [a finished script](example/install.sh), and [the same script before](ex
 | Somebody swaps the file on your release page or on a mirror | Yes |
 | The download breaks or changes on the way | Yes |
 | Somebody renames an old release to look new | Yes, if the version is in the file name |
-| Your script looks up "the latest version", and a thief answers with an old one | No |
+| Your script looks up "the latest version", and a thief answers with an old one | No. Write the version in the script |
 | Somebody can also change your install script | No. They can remove the check |
 | Somebody steals your secret key and its password | No |
 | People click a download link in a browser | No. The check never runs |
 
 On GitHub, one stolen login can often change both the release and the script. The check is strongest when the script and the download are in different places. It also helps people who already have your script.
+
+## It says GOOD, BAD or STOP
+
+| Answer | What it means | Exit code |
+|---|---|---|
+| GOOD | The owner of the key signed this file, with this name. | 0 |
+| BAD | The file, its name or the signature is not what the owner signed. Do not use the file. | 1 |
+| STOP | The script could not check. For example, the signature is missing, or the server sent a web page. | 2 |
+
+Use the file only after GOOD. All answers go to standard error, so they do not mix with what your script prints. These codes come from `check.sh` and `pq_check`. The two lines that you paste end your script with 1 in every bad case.
+
+## You can also check somebody else's download
+
+You do not have to own the project. If it signs with minisign 2, put its public key into your own script, Dockerfile or CI job. This is the strongest way to use the check, because an attacker there cannot change your copy of the key.
+
+```sh
+sh check.sh "THE_PUBLIC_KEY" tool-1.4.0.tar.gz
+```
+
+[The recipes](docs/recipes.md) have a Dockerfile and a CI job. For keys, audits and rules at work, read [the page for companies](docs/companies.md).
 
 ## It uses fingerprints instead of hard math
 
@@ -102,7 +122,7 @@ The signature holds a few numbers that only the owner can produce. The script fi
 
 ![In a tiny Linux box, the network is off and the usual signing tools are missing. The check says GOOD for the real file and BAD for the fake.](assets/empty-box.gif)
 
-It needs `sh` and the basic tools that come with macOS and nearly every Linux system. It takes a second or two. It does not run on Windows without a Linux shell.
+It needs `sh` and the basic tools that come with macOS and nearly every Linux system. It takes less than half a second on Linux and about a second on a Mac. It does not run on Windows without a Linux shell.
 
 ## None of 40 well-known install scripts checks a signature
 
@@ -112,8 +132,9 @@ That does not make those projects unsafe. It shows how rare this check is. [See 
 
 ## You can test it yourself
 
-- The math gives the right answer for all 94 official test cases of this signature type. They come from NIST, the US agency that writes [the standard](https://csrc.nist.gov/pubs/fips/205/final).
-- OpenSSL signs random files in our tests, and it gives the same answer as this script for each one.
+- The check accepts and refuses the right ones in all 136 official test cases of this signature type. They come from NIST, the US agency that writes [the standard](https://csrc.nist.gov/pubs/fips/205/final).
+- NIST did not approve this project. This is our own test run.
+- OpenSSL and minisign sign files in our tests, and both give the same answers as this script.
 - The tests run on macOS, Ubuntu, Debian, Fedora, Alpine and busybox. [Here is what each one proves](tests/README.md).
 
 ```sh
@@ -127,7 +148,9 @@ Until then, treat it as an extra lock and keep the ones you have.
 
 ## Questions
 
-**Why not GPG, minisign or cosign?** They are good tools, and they do more. But many computers do not have them. This check is for those computers.
+**Why not let users run minisign?** If they all have minisign 2, do that. It checks the same signatures. Most computers do not have it. An install script then has to skip the check, or ask people to install something first.
+
+**Why not GPG or cosign?** They are good tools, and they do more. Users must install them first. For container images, and for CI jobs that have GitHub's `gh` tool, [other tools fit better](docs/companies.md).
 
 **Why not `ssh-keygen`?** It can check signatures too, and macOS has it. If all your users have it, it is a good choice. Small Linux systems often do not, and its usual keys are not post-quantum.
 
@@ -135,11 +158,11 @@ Until then, treat it as an extra lock and keep the ones you have.
 
 **Do I need to worry about quantum computers today?** Not for this. As far as the public knows, they are still too small to break today's signatures. This check is useful now because it runs with the basic tools of the computer. It is also designed for the day when quantum computers are bigger.
 
-**Can I check a signature without your script?** Yes. OpenSSL 3.5 or newer can check the same signatures, and [this test](tests/test_openssl.py) does it.
+**What if I lose my key, or somebody steals it?** Make a new key. Then run `add.sh` again with the new public key. After a theft, do it the same day. [Here are all the steps](docs/companies.md#you-can-change-a-key-without-breaking-installs).
 
-**What if I lose my secret key?** Make a new one, and put the new public key in your install script.
+**How do I update the check later?** Get the new version of this project. Then run `sh paste-quantum/add.sh path/to/your/install.sh`. It replaces the old lines and keeps your key. Version 0.1.0 used another kind of key, so from there, [follow the changelog](CHANGELOG.md).
 
-**Can I load `check.sh` instead of pasting it?** No, paste it. The last line of that file runs the check, so loading it with `.` can end your script.
+**Can I load `check.sh` instead of pasting it?** No, paste it, or run it with `sh check.sh`. The last line of that file runs the check, so loading it with `.` can end your script.
 
 ## License
 

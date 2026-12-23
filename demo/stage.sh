@@ -6,7 +6,7 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE/you" "$STAGE/release-page" "$STAGE/fake"
 cp example/release/* "$STAGE/release-page/"
 cp example/fake/* "$STAGE/fake/"
-cp example/install.sh check.sh sign.sh "$STAGE/"
+cp example/install.sh check.sh add.sh "$STAGE/"
 cp example/install-without-check.sh "$STAGE/plain-install.sh"
 # Docker finds its socket through the real home, so save the address before HOME changes.
 DOCKER_HOST=$(docker context inspect -f '{{.Endpoints.docker.Host}}' 2>/dev/null) && export DOCKER_HOST

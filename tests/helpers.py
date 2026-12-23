@@ -1,5 +1,6 @@
 """Shared by the tests. Every test gets its own new temporary folder and writes nowhere else."""
 
+import base64
 import os
 import pathlib
 import re
@@ -15,9 +16,11 @@ SIGNED = HERE / "signed"
 CHECK = pathlib.Path(os.environ.get("PQ_CHECK", HERE.parent / "check.sh")).resolve()
 KEY = (SIGNED / "key.txt").read_text().strip()
 STRANGER = (SIGNED / "stranger.txt").read_text().strip()
-SHELLS = [s for s in ("sh", "dash", "bash", "zsh", "ksh", "mksh", "busybox sh") if shutil.which(s.split()[0])]
-TOOLS = ["sh", "awk", "od", "tr", "cut", "cat", "wc", "mktemp", "rm", "sha256sum", "shasum", "perl"]
+SHELLS = [s for s in ("sh", "dash", "bash", "zsh", "ksh", "ksh93", "mksh", "busybox sh") if shutil.which(s.split()[0])]
+AWKS = [a for a in ("awk", "gawk", "mawk", "original-awk", "busybox awk") if shutil.which(a.split()[0])]
+TOOLS = ["sh", "awk", "cut", "wc", "mktemp", "rm", "sha256sum", "shasum", "perl", "printf"]  # mksh needs a printf
 ROOT = os.geteuid() == 0  # root can read and write everything, so tests about permissions mean nothing
+WORDS = ["GOOD", "BAD", "STOP"]
 
 
 def find(tool):
@@ -30,12 +33,32 @@ def block():
     return text[text.index("# ---- paste-quantum") : text.index("# ---- end of paste-quantum")]
 
 
+# A minisign 2 key is SL, 8 bytes that name the key, and the key. A signature starts with the same 10 bytes.
+def unpack_key(key):
+    raw = base64.b64decode(key)
+    return raw[2:10], raw[10:]
+
+
+def pack_key(name, key):
+    return base64.b64encode(b"SL" + name + key).decode()
+
+
+def unpack_sig(text):
+    lines = text.split(b"\n")
+    raw = base64.b64decode(lines[1])
+    return raw[2:10], raw[10:], lines[2].removeprefix(b"trusted comment: ")
+
+
+def pack_sig(name, sig, note):
+    return b"untrusted comment: a test\n" + base64.b64encode(b"SL" + name + sig) + b"\ntrusted comment: " + note + b"\n"
+
+
 class Case(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.dir = pathlib.Path(tmp.name).resolve()
-        for f in "tool-1.4.0", "tool-1.4.0.sig":
+        for f in "tool-1.4.0", "tool-1.4.0.minisig2":
             shutil.copy(SIGNED / f, self.dir)
 
     def write(self, name, data):
@@ -57,7 +80,7 @@ class Case(unittest.TestCase):
         env = {**os.environ, "PATH": path or os.environ["PATH"]}
         return subprocess.run(args, cwd=self.dir, input=stdin, capture_output=True, check=False, env=env, timeout=120)
 
-    def check(self, file="tool-1.4.0", sig="tool-1.4.0.sig", *name, key=KEY, shell="sh", **more):
+    def check(self, file="tool-1.4.0", sig="tool-1.4.0.minisig2", *name, key=KEY, shell="sh", **more):
         return self.run_it([*shell.split(), CHECK, key, file, sig, *name], **more)
 
     def side_by_side(self, jobs):
@@ -76,8 +99,7 @@ class Case(unittest.TestCase):
         self.says("BAD", done["BAD"])
 
     def says(self, word, done):
-        """One clear word, the exit code that belongs to it, and STOP goes to standard error."""
+        """One clear word and the exit code that belongs to it. Everything goes to standard error."""
         out, err = done.stdout.decode(errors="replace"), done.stderr.decode(errors="replace")
-        words = [re.findall(r"^(GOOD|BAD|STOP):", text, re.MULTILINE) for text in (out, err)]
-        want = [[], [word]] if word == "STOP" else [[word], []]
-        self.assertEqual((words, done.returncode), (want, ["GOOD", "BAD", "STOP"].index(word)), out + err)
+        words = re.findall(r"^(GOOD|BAD|STOP):", err, re.MULTILINE)
+        self.assertEqual((out, words, done.returncode), ("", [word], WORDS.index(word)), err)
