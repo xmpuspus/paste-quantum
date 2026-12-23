@@ -31,9 +31,9 @@ The first check in the animation takes 2,100 fingerprints. The number changes a 
 
 Older signatures, such as RSA and ECDSA, rest on math problems that a large quantum computer could solve. As far as the public knows, a computer that large does not exist yet.
 
-This signature rests on fingerprints. The best known quantum attack on them is a faster way to guess, and the speed-up is limited. NIST, the US standards agency, thinks that attackers will [quite likely get little or no advantage](https://csrc.nist.gov/projects/post-quantum-cryptography/faqs) from it.
+This signature rests on fingerprints. The best known quantum attack on them is a faster way to guess, and the speed-up is limited.
 
-This signature follows a public NIST standard, [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final). It is designed to resist attacks from a large quantum computer. Researchers have not proved that a fingerprint can never be turned back, so the standard calls that difficulty "presumed".
+This signature follows a public standard from NIST, the US standards agency: [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final). It is designed to resist attacks from a large quantum computer. Researchers have not proved that a fingerprint can never be turned back, so the standard calls that difficulty "presumed".
 
 ## The comments in check.sh follow the same climb
 

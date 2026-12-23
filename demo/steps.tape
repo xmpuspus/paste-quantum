@@ -1,7 +1,7 @@
 # The owner's three commands: make a key, add the check, sign a release.
 Output tmp/steps.mp4
 Source demo/look.tape
-Set Height 550
+Set Height 590
 
 Hide
 Type ". demo/stage.sh && rm install.sh && mv plain-install.sh install.sh && cp release-page/tinycat-1.0.0 . && clear"
@@ -17,9 +17,11 @@ Sleep 300ms
 Enter
 Sleep 900ms
 Type "a long password"
-Sleep 300ms
 Enter
-Sleep 5s
+Sleep 400ms
+Type "a long password"
+Enter
+Sleep 5500ms
 
 Hide
 Type "clear"
@@ -31,7 +33,7 @@ Enter
 Type "sh sign.sh add install.sh"
 Sleep 300ms
 Enter
-Sleep 5s
+Sleep 6s
 
 Hide
 Type "clear"
@@ -45,9 +47,8 @@ Sleep 300ms
 Enter
 Sleep 900ms
 Type "a long password"
-Sleep 300ms
 Enter
-Sleep 2500ms
+Sleep 6s
 Type "ls tinycat*"
 Sleep 200ms
 Enter

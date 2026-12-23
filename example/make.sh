@@ -23,7 +23,7 @@ awk '
   { print }
   /curl -fsSL "\$url" -o "\$file"/ {
     print "  curl -fsSL \"$url.sig\" -o \"$file.sig\""
-    print "  pq_check \"$PQ_OWNER\" \"$file\" \"$file.sig\" || { echo \"Stopped. tinycat was not installed.\"; exit 1; }"
+    print "  pq_check \"$PQ_OWNER\" \"$file\" \"$file.sig\" \"${url##*/}\" || { echo \"Stopped. tinycat was not installed.\"; exit 1; }"
   }' "$PQ_HOME/install.sh" >"$PQ_HOME/done.sh"
 grep -q '^  pq_check "\$PQ_OWNER"' "$PQ_HOME/done.sh" || { echo "The download line changed, so nobody calls the check. Fix make.sh." >&2; exit 1; }
 cat "$PQ_HOME/done.sh" >install.sh

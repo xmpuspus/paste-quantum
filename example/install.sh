@@ -104,7 +104,7 @@ main() {
   echo "Downloading $name"
   curl -fsSL "$url" -o "$file"
   curl -fsSL "$url.sig" -o "$file.sig"
-  pq_check "$PQ_OWNER" "$file" "$file.sig" || { echo "Stopped. tinycat was not installed."; exit 1; }
+  pq_check "$PQ_OWNER" "$file" "$file.sig" "${url##*/}" || { echo "Stopped. tinycat was not installed."; exit 1; }
 
   mkdir -p "$bin"
   chmod +x "$file"

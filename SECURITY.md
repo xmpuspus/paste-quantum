@@ -8,7 +8,7 @@ For anything else, open a normal issue.
 
 ## What the check promises
 
-`pq_check` returns 0 only when the signature fits the file, the file name and the public key. In every other case it returns 1 (BAD) or 2 (STOP). An install script must treat 1 and 2 the same way: do not use the file.
+`pq_check` returns 0 only when the signature fits the file, the file name and the public key. It returns 1 for BAD and 2 for STOP. If the system ends the check early, it returns another number. An install script must use the file only after a 0.
 
 The README lists what the check cannot stop.
 

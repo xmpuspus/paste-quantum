@@ -1,6 +1,6 @@
 # paste-quantum
 
-**Post-quantum security that you can paste.**
+**A post-quantum check that you can paste.**
 
 Paste 90 lines of shell into your install script. If somebody swaps your download for a fake, the install stops. Your users do not install anything extra.
 
@@ -14,11 +14,11 @@ curl -fsSL https://raw.githubusercontent.com/xmpuspus/paste-quantum/main/try.sh 
 
 ## An attacker swapped a real download in October
 
-OVHcloud, a cloud company, makes a command-line tool. On 19 October 2026, somebody used a stolen account to swap its downloads for a fake. The fake was up for an hour and a half, with about 250 downloads. It was made to steal passwords. It also looked for data from AI coding tools such as Cursor and Claude.
+OVHcloud, a cloud company, makes a command-line tool. On 19 October 2026, somebody used a stolen account to swap its downloads for a fake. The fake was up for an hour and a half, with about 250 downloads. It was made to steal secrets, such as cloud keys and the saved data of AI coding tools like Cursor and Claude.
 
-The attacker changed the downloads and left the install script alone. That script did not check the file, so it installed the fake. [OVHcloud's own report](https://github.com/ovh/ovhcloud-cli/security/advisories/GHSA-862f-55f5-vmvw) has the details.
+The attacker changed the downloads and left the install script alone. [That script](https://github.com/ovh/ovhcloud-cli/blob/ef5296f4308f73e11bcd9d5303e536177ee6b1c2/install.sh) did not check the file, so it installed the fake. [OVHcloud's own report](https://github.com/ovh/ovhcloud-cli/security/advisories/GHSA-862f-55f5-vmvw) has the details.
 
-With a signature, the script can refuse the fake. You sign each release with a secret key that stays on your computer. Your install script has the matching public key, and it stops if the file does not fit.
+With a signature, the script can refuse the fake. You sign each release with a secret key that stays on your computer. Your install script has the matching public key, and it stops if the file and the signature do not match.
 
 ## You add it in three steps
 
@@ -40,15 +40,21 @@ You choose a password. Your secret key goes into `~/.paste-quantum/secret.pem`. 
 sh sign.sh add path/to/your/install.sh
 ```
 
-This writes your public key and the 90 lines at the top of your script. They do nothing until you call them. Find the line that downloads your file, and add two lines after it:
+This puts your public key and the 90 lines at the top of your script. They do nothing until you call them. Find the line that downloads your file, and add two lines after it:
 
 ```sh
-curl -fsSL "$url" -o "$file"                         # you have this line
-curl -fsSL "$url.sig" -o "$file.sig"                 # new: get the signature
-pq_check "$PQ_OWNER" "$file" "$file.sig" || exit 1   # new: stop if it is a fake
+curl -fsSL "$url" -o "$file"            # you have this line already
+curl -fsSL "$url.sig" -o "$file.sig"    # new: get the signature
+pq_check "$PQ_OWNER" "$file" "$file.sig" "${url##*/}" || exit 1    # new: stop if it is a fake
 ```
 
-Use your own names for `$url` and `$file`. `PQ_OWNER` is your public key, and step 2 already set it. If your script sends the download straight into `tar`, save it to a file first.
+- `$url` is the address of your download, and `$file` is the place where you save it. Use your own names.
+- `PQ_OWNER` is your public key. Step 2 already set it.
+- `${url##*/}` is the last part of the address, for example `myapp-1.0.0.tar.gz`. The signature covers this name too.
+
+If your script sends the download straight into `tar`, save it to a file first.
+
+Put the two lines where `exit 1` ends the whole script. Inside `( )`, `$( )` or a pipe, it ends only that part, and the install goes on.
 
 **3. Sign each release.**
 
@@ -58,11 +64,11 @@ sh sign.sh path/to/myapp-1.0.0.tar.gz
 
 This writes `myapp-1.0.0.tar.gz.sig` next to your file. Upload both files to the same GitHub release.
 
-Put the version in the file name, because the signature covers the name too. Then nobody can pass off an old release as a new one. If your script saves the file under another name, give the real name at the end:
+Put the version in the file name. Then nobody can rename an old release to make it look new.
 
-```sh
-pq_check "$PQ_OWNER" "$file" "$file.sig" myapp-1.0.0.tar.gz || exit 1
-```
+Sign on your own computer, and not in GitHub Actions. If GitHub has your secret key, a stolen GitHub login can use it.
+
+**Then test it once.** Make a copy of your install script, and change one character of `PQ_OWNER` in the copy. Run the copy. It must say BAD or STOP, and it must not install anything.
 
 Here is [a finished script](example/install.sh), and [the same script before](example/install-without-check.sh).
 
@@ -75,7 +81,7 @@ Here is [a finished script](example/install.sh), and [the same script before](ex
 | Somebody swaps the file on your release page or on a mirror | Yes |
 | The download breaks or changes on the way | Yes |
 | Somebody renames an old release to look new | Yes, if the version is in the file name |
-| Your script looks up "the latest version", and a thief sends the old number | No |
+| Your script looks up "the latest version", and a thief answers with an old one | No |
 | Somebody can also change your install script | No. They can remove the check |
 | Somebody steals your secret key and its password | No |
 | People click a download link in a browser | No. The check never runs |
@@ -90,7 +96,7 @@ On GitHub, one stolen login can often change both the release and the script. Th
 
 A fingerprint is a short code for a file. Change one letter, and the code is completely different. Your computer can already make one, with a tool called `sha256sum` or `shasum`.
 
-The signature holds a few numbers that only the owner can produce. The script fingerprints them again and again until one code is left. If that code fits the owner's public key, the file is real. [Here is the whole idea in three minutes](docs/how-it-works.md).
+The signature holds a few numbers that only the owner can produce. The script fingerprints them again and again until one code is left. If that code fits the owner's public key, the owner signed this file. [Here is the whole idea in three minutes](docs/how-it-works.md).
 
 ## It runs on an almost empty computer
 
@@ -121,11 +127,13 @@ Until then, treat it as an extra lock and keep the ones you have.
 
 ## Questions
 
-**Why not GPG, minisign or cosign?** They are good tools, and they do more. But your users must install them first. This check is for people who have not.
+**Why not GPG, minisign or cosign?** They are good tools, and they do more. But many computers do not have them. This check is for those computers.
 
-**Does this make my app safe from quantum computers?** No. It guards one thing: the file that your install script downloads.
+**Why not `ssh-keygen`?** It can check signatures too, and macOS has it. If all your users have it, it is a good choice. Small Linux systems often do not, and its usual keys are not post-quantum.
 
-**Do I need to worry about quantum computers today?** Not for this. As far as the public knows, they are still too small to break today's signatures. This check is useful now because it runs with the basic tools of the computer. It is also built for later.
+**Does this make my app safe from quantum computers?** No. It guards one thing: the file that your install script downloads. The script itself still arrives over HTTPS, which uses older signatures. One day, a large quantum computer could fake the script and remove the check.
+
+**Do I need to worry about quantum computers today?** Not for this. As far as the public knows, they are still too small to break today's signatures. This check is useful now because it runs with the basic tools of the computer. It is also designed for the day when quantum computers are bigger.
 
 **Can I check a signature without your script?** Yes. OpenSSL 3.5 or newer can check the same signatures, and [this test](tests/test_openssl.py) does it.
 
