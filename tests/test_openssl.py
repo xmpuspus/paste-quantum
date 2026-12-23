@@ -28,8 +28,8 @@ SSL = find_openssl()
 
 
 class SecondOpinion(Case):
-    def ssl(self, *args):
-        return subprocess.run([SSL, *args], cwd=self.dir, capture_output=True, check=False)
+    def ssl(self, *args, check=True):
+        return subprocess.run([SSL, *args], cwd=self.dir, capture_output=True, check=check)
 
     @unittest.skipUnless(SSL or os.environ.get("PQ_NEED_OPENSSL"), "no OpenSSL 3.5 or newer here, so there is no second opinion")
     def test_same_answer_as_openssl(self):
@@ -44,7 +44,8 @@ class SecondOpinion(Case):
         ours, theirs, honest = {}, {}, set()
         for n in range(ROUNDS):
             # SHA-256 works in blocks of 64 bytes, so sizes near a block edge are worth a try.
-            size = rng.choice([0, 1, 22, 23, 63, 64, 65, rng.randrange(300_000)])
+            # OpenSSL 3.5.5 cannot sign an empty file. test_check.py has a sample of that.
+            size = rng.choice([1, 22, 23, 63, 64, 65, rng.randrange(300_000)])
             data, name = rng.randbytes(size), bytes(rng.choices(range(1, 256), k=rng.randint(1, 255)))
             self.write("file", data)
             sign = ["pkeyutl", "-sign", "-rawin", "-inkey", "secret.pem", "-in", "file", "-out", "sig"]
@@ -62,7 +63,7 @@ class SecondOpinion(Case):
                 file, signature = self.write(f"{n} {kind}", data_), self.write(f"{n} {kind}.sig", sig_)
                 ours[label] = partial(self.check, file, signature, name_, key=key)
                 verify = ["pkeyutl", "-verify", "-rawin", "-pubin", "-inkey", "public.pem", "-in", file, "-sigfile", signature]
-                theirs[label] = partial(self.ssl, *verify, "-pkeyopt", "hexcontext-string:" + name_.hex())
+                theirs[label] = partial(self.ssl, *verify, "-pkeyopt", "hexcontext-string:" + name_.hex(), check=False)
                 if kind == "honest":
                     honest.add(label)
 

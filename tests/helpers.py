@@ -70,6 +70,11 @@ class Case(unittest.TestCase):
             with self.subTest(label):
                 self.says(word, done)
 
+    def good_and_bad(self, good, bad):
+        done = self.side_by_side({"GOOD": good, "BAD": bad})
+        self.says("GOOD", done["GOOD"])
+        self.says("BAD", done["BAD"])
+
     def says(self, word, done):
         """One clear word, the exit code that belongs to it, and STOP goes to standard error."""
         out, err = done.stdout.decode(errors="replace"), done.stderr.decode(errors="replace")

@@ -2,7 +2,8 @@
 
     python3 -m tests.make_signed
 
-It needs OpenSSL 3.5 or newer. The secret key is new each time, lives in a temporary folder and goes away with it.
+We used OpenSSL 4.1.1. Version 3.5.5 cannot sign an empty file, and one sample needs that.
+The secret key is new each time, lives in a temporary folder and goes away with it.
 Only the public key is saved, so nobody can sign another sample with the same key.
 """
 

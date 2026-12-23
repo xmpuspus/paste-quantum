@@ -71,12 +71,12 @@ sign() {
   for f in "$@"; do
     name=${f##*/}
     label=$(printf %s "$name" | od -An -v -tx1 | tr -d ' \n')
-    made=$f.sig.tmp; trap 'rm -f "$made"' EXIT
+    made=$f.sig.tmp; trap 'rm -f -- "$made"' EXIT
     ssl_with_password pkeyutl -sign -rawin -inkey "$home/secret.pem" -passin stdin -in "$f" -out "$made" \
       -pkeyopt "hexcontext-string:$label" || die "Signing $f failed. Is the password right?"
     # Read it back with the same check that your users run.
     sh "$here/check.sh" "$(cat "$home/public.txt")" "$f" "$made" >/dev/null || die "The new signature of $f did not pass."
-    chmod 644 "$made"; mv -f "$made" "$f.sig"
+    chmod -- 644 "$made"; mv -f -- "$made" "$f.sig"
     echo "Signed $name"
   done
 }
@@ -93,7 +93,7 @@ add() {
   { [ $first = 0 ] || head -n 1 "$1"
     echo "PQ_OWNER=$(cat "$home/public.txt")"
     sed -n '/^# ---- paste-quantum/,/^# ---- end of paste-quantum/p' "$here/check.sh"
-    tail -n +$((first + 1)) "$1"; } >"$made"
+    tail -n +$((first + 1)) "$1"; } >"$made" || die "Could not write $made. Your script is unchanged."
   grep -q '^# ---- end of paste-quantum' "$made" || die "Could not write $made. Your script is unchanged."
   mv -f "$made" "$1"
   echo "Added the check to $1."

@@ -21,6 +21,11 @@ class TheFile(Case):
     def test_honest_file(self):
         self.says("GOOD", self.check())
 
+    def test_empty_file(self):
+        shutil.copy(SIGNED / "empty-file.sig", self.dir)
+        self.write("empty", b"")
+        self.says("GOOD", self.check("empty", "empty-file.sig", "tool-1.4.0"))
+
     def test_changed_file(self):
         changes = {"bit": flip(HONEST, 5), "longer": HONEST + b"\n", "shorter": HONEST[:-1], "empty": b"", "other": EVIL}
         for change, data in changes.items():
@@ -36,8 +41,8 @@ class TheFile(Case):
 
     def test_signature_of_another_file(self):
         shutil.copy(SIGNED / "tool-1.5.0.sig", self.dir)
-        self.says("BAD", self.check("tool-1.4.0", "tool-1.5.0.sig"))
-        self.says("BAD", self.check("tool-1.4.0", "tool-1.5.0.sig", "tool-1.5.0"))
+        names = "tool-1.4.0", "tool-1.5.0"
+        self.all_say("BAD", {name: partial(self.check, "tool-1.4.0", "tool-1.5.0.sig", name) for name in names})
 
     def test_wrong_key(self):
         # The last two are half right. The check uses both halves of the key.
@@ -62,8 +67,10 @@ class TheFile(Case):
 class TheName(Case):
     def test_old_release_with_a_new_name(self):
         shutil.move(self.dir / "tool-1.4.0", self.dir / "tool-1.5.0")
-        self.says("BAD", self.check("tool-1.5.0"))
-        self.says("GOOD", self.check("tool-1.5.0", "tool-1.4.0.sig", "tool-1.4.0"))
+        self.good_and_bad(
+            good=partial(self.check, "tool-1.5.0", "tool-1.4.0.sig", "tool-1.4.0"),
+            bad=partial(self.check, "tool-1.5.0", "tool-1.4.0.sig"),
+        )
 
     def test_wrong_name(self):
         names = "tool-1.4.1", "tool-1.4.0 ", "Tool-1.4.0", "./tool-1.4.0"
@@ -76,8 +83,9 @@ class TheName(Case):
 
     def test_signature_without_a_name(self):
         shutil.copy(SIGNED / "no-name.sig", self.dir)
-        self.says("BAD", self.check("tool-1.4.0", "no-name.sig"))
-        self.says("BAD", self.check("tool-1.4.0", "no-name.sig", ""))
+        # An empty name counts as no name, and then the check uses the name of the file.
+        names = {"no name given": [], "empty name given": [""]}
+        self.all_say("BAD", {how: partial(self.check, "tool-1.4.0", "no-name.sig", *name) for how, name in names.items()})
 
     def test_longest_name(self):
         shutil.copy(SIGNED / "long-name.sig", self.dir)
@@ -86,10 +94,10 @@ class TheName(Case):
 
     def test_name_with_spaces_and_commands(self):
         shutil.copy(SIGNED / "odd-name.sig", self.dir / (ODD + ".sig"))
+        (self.dir / "evil").mkdir()
         self.write(ODD, HONEST)
-        self.says("GOOD", self.check(ODD, ODD + ".sig"))
-        self.write(ODD, EVIL)
-        self.says("BAD", self.check(ODD, ODD + ".sig"))
+        self.write("evil/" + ODD, EVIL)
+        self.good_and_bad(good=partial(self.check, ODD, ODD + ".sig"), bad=partial(self.check, "evil/" + ODD, ODD + ".sig"))
         self.assertFalse((self.dir / "ran").exists(), "a command in the name ran")
 
     def test_name_that_looks_like_an_option(self):
@@ -107,7 +115,8 @@ class CannotCheck(Case):
         self.says("STOP", self.check("nothing-here"))
         self.says("STOP", self.check("tool-1.4.0", "nothing-here"))
         self.says("STOP", self.check("."))
-        self.says("STOP", self.run_it(["sh", CHECK, KEY, "tool-1.4.0"]))
+        # With `set -u`, a script dies without a clear word when it reads an argument that is not there.
+        self.says("STOP", self.run_it(["sh", "-u", CHECK, KEY, "tool-1.4.0"]))
 
     def test_key_with_a_mistake(self):
         for key in "", KEY[:-1], KEY + "0", KEY.upper(), KEY[:-1] + "g", KEY + "\n", "$(touch ran)" + KEY[12:]:
@@ -220,7 +229,6 @@ class Pasted(Case):
         left = self.dir / "left"
         left.mkdir()
         path = self.tools(mktemp=f"exec '{find('mktemp')}' -d '{left}/x.XXXXXX'")
-        self.says("GOOD", self.check(path=path))
-        self.write("tool-1.4.0", EVIL)
-        self.says("BAD", self.check(path=path))
+        self.write("evil", EVIL)
+        self.good_and_bad(good=partial(self.check, path=path), bad=partial(self.check, "evil", path=path))
         self.assertEqual(list(left.iterdir()), [])
