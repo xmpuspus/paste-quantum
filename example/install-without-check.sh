@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs tinycat, a toy. This is the script before "sh sign.sh add".
+# Installs tinycat, a toy. This is the script before "sh add.sh".
 set -eu
 
 main() {

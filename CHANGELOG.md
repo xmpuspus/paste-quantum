@@ -1,0 +1,31 @@
+# Changelog
+
+## 0.2.0
+
+You now sign with minisign 2, and the check reads its signatures. Signatures and keys from 0.1.0 do not work any more. To change from 0.1.0:
+
+1. Make a new key with `minisign -G`.
+2. Run `sh paste-quantum/add.sh path/to/your/install.sh minisign2.pub`.
+3. In your script, change the two lines after the download to the ones that `add.sh` prints.
+4. Sign your current releases again with `minisign -Sm`, and upload the `.minisig2` files.
+5. Publish the new install script. If you publish it before step 4, installs stop.
+
+What changed:
+
+- `add.sh` replaces `sign.sh`. It adds the check, renews an old copy and changes the key.
+- `add.sh --same` tells your CI if a copy is old, or if somebody edited it.
+- A planted link could make `sign.sh` overwrite your secret key. We removed `sign.sh`.
+- The check accepts more than one public key.
+- The two lines that you paste now delete the download if the check does not say GOOD.
+- They also delete it if the signature is missing.
+- So the fake stays out even if those lines are inside `( )`, `$( )`, a pipe or a background job.
+- All answers go to standard error, so they do not mix with what your script prints.
+- A web page in place of the signature now gets STOP, and not BAD.
+- A tool that does nothing now gets STOP. So does a file that the check cannot read.
+- The tests use 42 more official cases, 136 in total.
+- The tests also compare the answers with the real minisign, and run the commands in the documentation.
+- New pages: [recipes](docs/recipes.md) and [a page for companies](docs/companies.md).
+
+## 0.1.0
+
+The first version.

@@ -6,6 +6,7 @@ It runs a copy of check.sh that writes down each fingerprint, once on the real f
 after one letter changed. Each code in the picture comes from those two runs.
 """
 
+import base64
 import os
 import re
 import shutil
@@ -46,15 +47,15 @@ def trace(key, file, sig, tmp):
     floors = [[s[1:] for s in steps[14:] if s[0] == str(f)] for f in range(7)]
     joined = steps[13][1]
     return {
-        "answer": run.stdout.split(":")[0],
+        "answer": run.stderr.split(":")[0],
         "picks": re.findall("...", first.split()[1])[:14],
         "climb": [s[1:] for s in steps[:13]],
         "joined": joined,
         "floors": [f[-1][0] for f in floors],
         "sizes": [sum(map(len, f)) for f in floors],
         "chains": [chain_starts(c) for c in [joined] + [f[-1][0] for f in floors[:-1]]],
-        "total": 2
-        + sum(len(s) - 1 for s in steps),  # 2 more fingerprint the file itself
+        "total": 3
+        + sum(len(s) - 1 for s in steps),  # 3 more fingerprint the file itself
     }
 
 
@@ -217,7 +218,7 @@ def story(good, bad, root, pieces):
         frames.append((draw(run, root, pieces, caption, **state), ms))
 
     def climb(run, caption, pace, parts, **state):
-        count = 2
+        count = 3
         for level in range(13):
             count += 14
             show(pace, run, caption, level=level, count=count, **state)
@@ -273,19 +274,24 @@ def flat_palette():
 
 def main():
     key = re.search(
-        r"^PQ_OWNER=(\w{64})$", (ROOT / "example/install.sh").read_text(), re.MULTILINE
+        r'^PQ_OWNER="(\S{56})"$',
+        (ROOT / "example/install.sh").read_text(),
+        re.MULTILINE,
     )[1]
-    sig = RELEASE.with_name(RELEASE.name + ".sig")
-    pieces = [sig.read_bytes()[16 + i * 208 :][:16].hex() for i in range(14)]
+    sig = RELEASE.with_name(RELEASE.name + ".minisig2")
+    # Both start with 10 bytes that name the key. The end of the key is the code that the check must reach.
+    root = base64.b64decode(key)[-16:].hex()
+    raw = base64.b64decode(sig.read_text().splitlines()[1])[10:]
+    pieces = [raw[16 + i * 208 :][:16].hex() for i in range(14)]
     with tempfile.TemporaryDirectory() as folder:
         tmp = Path(folder)
         changed = tmp / RELEASE.name
         changed.write_text(RELEASE.read_text().replace("Hello!", "Hellp!"))
         good, bad = trace(key, RELEASE, sig, tmp), trace(key, changed, sig, tmp)
     assert (good["answer"], bad["answer"]) == ("GOOD", "BAD")
-    assert good["floors"][6] == key[32:] != bad["floors"][6]
+    assert good["floors"][6] == root != bad["floors"][6]
 
-    frames, still = story(good, bad, key[32:], pieces)
+    frames, still = story(good, bad, root, pieces)
     still.save(OUT / "how-it-works.png", optimize=True)
     palette = Image.new("P", (1, 1))
     palette.putpalette(flat_palette())

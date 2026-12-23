@@ -1,9 +1,9 @@
-"""Make tests/nist.json.gz from the official NIST test files. You only need this to check or replace it.
+"""Make tests/nist.json.gz and tests/nist-2.json.gz from the official NIST test files. You only need this to check or replace it.
 
     python3 -m tests.make_nist
 
-It downloads about 70 MB from NIST's public repo at one fixed commit, and keeps the cases for our signature type.
-If the file in the repo already holds the same cases, it says so and changes nothing.
+It downloads about 100 MB from NIST's public repo at one fixed commit, and keeps the cases for our signature type.
+If a file in the repo already holds the same cases, it says so and leaves that file alone.
 """
 
 import gzip
@@ -14,9 +14,11 @@ import subprocess
 
 COMMIT = "c719d09ba78c58c8a2083f0967c23fafb2e088bc"  # 1 December 2026
 URL = f"https://raw.githubusercontent.com/usnistgov/ACVP-Server/{COMMIT}/gen-val/json-files"
-# One file has good and bad signatures to check. In the other, NIST made signatures, so all of those are good.
-FILES = {"sigVer": "SLH-DSA-sigVer-FIPS205", "sigGen": "SLH-DSA-sigGen-FIPS205"}
-OUT = pathlib.Path(__file__).resolve().parent / "nist.json.gz"
+# Two files have good and bad signatures to check. In the other, NIST made signatures, so all of those are good.
+FILES = {
+    "nist.json.gz": {"sigVer": "SLH-DSA-sigVer-FIPS205", "sigGen": "SLH-DSA-sigGen-FIPS205"},
+    "nist-2.json.gz": {"sigVer2": "SLH-DSA-sigVer-FIPS205-tr1"},
+}
 
 # Some cases sign the hash of a message. The standard puts the number of the hash in front of it.
 HASHES = {
@@ -43,23 +45,28 @@ def case(source, group, test):
         kind, label, file = "file", bytes([0, len(name)]) + name, message
     else:
         kind, label, file = "hash of the file", bytes([1, len(name)]) + name, hashed(message, test["hashAlg"])
-    good = test["testPassed"] if source == "sigVer" else True
+    good = True if source == "sigGen" else test["testPassed"]
     return {"id": f"{source} {test['tcId']}", "kind": kind, "good": good, "key": test["pk"].lower(),
             "label": label.hex(), "file": file.hex(), "signature": test["signature"].lower()}  # fmt: skip
 
 
-def main():
+def make(out, sources):
     cases = []
-    for source, folder in FILES.items():
+    for source, folder in sources.items():
         got = subprocess.run(["curl", "-fsSL", f"{URL}/{folder}/internalProjection.json"], check=True, capture_output=True)
         for group in json.loads(got.stdout)["testGroups"]:
             if group["parameterSet"] == "SLH-DSA-SHA2-128s":
                 cases += [case(source, group, test) for test in group["tests"]]
-    if OUT.exists() and json.loads(gzip.decompress(OUT.read_bytes())) == cases:
-        print(f"The file in the repo holds the same {len(cases)} cases.")
+    if out.exists() and json.loads(gzip.decompress(out.read_bytes())) == cases:
+        print(f"{out.name} holds the same {len(cases)} cases.")
         return
-    OUT.write_bytes(gzip.compress(json.dumps(cases).encode(), 9, mtime=0))
-    print(f"{len(cases)} cases, {OUT.stat().st_size} bytes")
+    out.write_bytes(gzip.compress(json.dumps(cases).encode(), 9, mtime=0))
+    print(f"{out.name}: {len(cases)} cases, {out.stat().st_size} bytes")
+
+
+def main():
+    for name, sources in FILES.items():
+        make(pathlib.Path(__file__).resolve().parent / name, sources)
 
 
 if __name__ == "__main__":

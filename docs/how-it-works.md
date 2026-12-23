@@ -25,7 +25,7 @@ The script takes the fingerprint of your download. Then it takes the 14 numbers 
 
 If the last code equals the second half of the public key, the owner's secret signed this exact file. The script prints GOOD. If one letter is different, the fingerprint picks other numbers. The 14 numbers in the signature no longer fit, so the last code is wrong. The script prints BAD.
 
-The first check in the animation takes 2,100 fingerprints. The number changes a little with each signature.
+The first check in the animation takes 2,131 fingerprints. The number changes a little with each signature.
 
 ## A quantum computer gets little help against fingerprints
 
@@ -39,7 +39,7 @@ This signature follows a public standard from NIST, the US standards agency: [FI
 
 | Comment in [check.sh](../check.sh) | What happens there |
 |---|---|
-| Fingerprint the file | The script fingerprints the file with its name, the key and a random number from the signature. |
+| The owner signed the fingerprint | The script fingerprints the file. Then it joins that code, the signed comment with the file name, the key and a random number from the signature, and fingerprints them together. |
 | Step 1 | The script fingerprints each of the 14 numbers. Each result climbs 12 levels. On each level, it joins a piece from the signature, and the script fingerprints the pair. Then the 14 results become one code. |
 | Step 2 | That code climbs 7 floors. On each floor, it decides how many steps are left in 35 chains. Each step is one more fingerprint. The 35 ends become one code, which climbs 9 levels. |
 | Step 3 | The last code must equal the second half of the public key. |
