@@ -20,13 +20,18 @@ def flip(data, at):
 
 
 class TheFile(Case):
-    def test_honest_file(self):
-        self.says("GOOD", self.check())
-
-    def test_empty_file(self):
+    def test_honest_files(self):
         shutil.copy(SIGNED / "empty-file.sig", self.dir)
         self.write("empty", b"")
-        self.says("GOOD", self.check("empty", "empty-file.sig", "tool-1.4.0"))
+        (self.dir / "my folder").mkdir()
+        self.write("my folder/tool-1.4.0", HONEST)
+        jobs = {
+            "a file": self.check,
+            "an empty file": partial(self.check, "empty", "empty-file.sig", "tool-1.4.0"),
+            # The folder is not part of the name.
+            "a file in a folder": partial(self.check, self.dir / "my folder" / "tool-1.4.0"),
+        }
+        self.all_say("GOOD", jobs)
 
     def test_color_only_on_a_terminal(self):
         # The other tests read a pipe, and there the answer never has color.
@@ -91,11 +96,6 @@ class TheName(Case):
     def test_wrong_name(self):
         names = "tool-1.4.1", "tool-1.4.0 ", "Tool-1.4.0", "./tool-1.4.0"
         self.all_say("BAD", {name: partial(self.check, "tool-1.4.0", "tool-1.4.0.sig", name) for name in names})
-
-    def test_folder_is_not_part_of_the_name(self):
-        (self.dir / "my folder").mkdir()
-        self.write("my folder/tool-1.4.0", HONEST)
-        self.says("GOOD", self.check(self.dir / "my folder" / "tool-1.4.0"))
 
     def test_signature_without_a_name(self):
         shutil.copy(SIGNED / "no-name.sig", self.dir)
@@ -170,9 +170,18 @@ class CannotCheck(Case):
         shells = {shell: " ".join([find(shell.split()[0]), *shell.split()[1:]]) for shell in SHELLS}
         for problem, fake in {"mktemp fails": "exit 1", "mktemp says nothing": "exit 0", "folder is gone": "echo /no/such/folder"}.items():
             with self.subTest(problem):
-                path = self.tools(mktemp=fake)
+                path = self.tools(mktemp=f": >'{self.dir}/used'; {fake}")
+                # Ubuntu's busybox-static always runs its own mktemp, so a fake one tests nothing there. small.sh covers busybox.
+                jobs = {}
+                for name, shell in shells.items():
+                    (self.dir / "used").unlink(missing_ok=True)
+                    self.run_it([*shell.split(), "-c", "mktemp -d"], path=path)
+                    if (self.dir / "used").exists():
+                        jobs[name] = partial(self.check, shell=shell, path=path)
+                self.assertIn("sh", jobs)
+                (self.dir / "used").touch()
                 before = sorted(self.dir.iterdir())
-                self.all_say("STOP", {name: partial(self.check, shell=shell, path=path) for name, shell in shells.items()})
+                self.all_say("STOP", jobs)
                 self.assertEqual(sorted(self.dir.iterdir()), before)
         self.assertEqual((self.dir / "0").read_bytes(), b"my notes")
 

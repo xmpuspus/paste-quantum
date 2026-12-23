@@ -61,8 +61,8 @@ class Case(unittest.TestCase):
         return self.run_it([*shell.split(), CHECK, key, file, sig, *name], **more)
 
     def side_by_side(self, jobs):
-        """Run {label: function} at the same time, because one check takes about half a second."""
-        with ThreadPoolExecutor(os.cpu_count()) as pool:
+        """Run {label: function} at the same time, because one check takes a second or two and mostly waits."""
+        with ThreadPoolExecutor(20) as pool:
             return dict(zip(jobs, pool.map(lambda job: job(), jobs.values())))
 
     def all_say(self, word, jobs):

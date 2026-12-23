@@ -136,26 +136,27 @@ class Owner(unittest.TestCase):
 
     def test_the_printed_lines_work_as_printed(self):
         """A script that saves the download under another name, with exactly the two lines that add prints."""
-        web, out = self.dir / "web", self.dir / "out"
-        web.mkdir()
-        (web / "app-1.0.0").write_text("the real one")
-        self.sign(web / "app-1.0.0")
+        real, fake = self.dir / "real", self.dir / "fake"
+        real.mkdir()
+        (real / "app-1.0.0").write_text("the real one")
+        self.sign(real / "app-1.0.0")
+        shutil.copytree(real, fake)
+        (fake / "app-1.0.0").write_text("a fake")
         script = self.dir / "install.sh"
         script.write_text("")
         lines = re.findall(r"^  (.*)$", self.sign("add", script).stdout, re.MULTILINE)
         self.assertEqual(len(lines), 2)
         script.write_text(
             script.read_text()
-            + f'url=file://{web}/app-1.0.0\nfile={self.dir}/download\ncurl -fsSL "$url" -o "$file"\n'
+            + 'url=file://$1/app-1.0.0\nfile=$1.download\ncurl -fsSL "$url" -o "$file"\n'
             + "\n".join(lines)
-            + f'\ncp "$file" {out}\n'
+            + '\ncp "$file" "$1.installed"\n'
         )
-        self.assertEqual(subprocess.run(["sh", script], capture_output=True, check=False).returncode, 0)
-        self.assertEqual(out.read_text(), "the real one")
-        out.unlink()
-        (web / "app-1.0.0").write_text("a fake")
-        self.assertEqual(subprocess.run(["sh", script], capture_output=True, check=False).returncode, 1)
-        self.assertFalse(out.exists())
+        # Both at the same time, because each one takes a second or two.
+        runs = [subprocess.Popen(["sh", script, web], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for web in (real, fake)]
+        self.assertEqual([run.wait(timeout=60) for run in runs], [0, 1])
+        self.assertEqual((self.dir / "real.installed").read_text(), "the real one")
+        self.assertFalse((self.dir / "fake.installed").exists())
 
     @unittest.skipUnless(shutil.which("gitleaks"), "gitleaks is not installed")
     def test_secret_scanners_stay_quiet(self):
