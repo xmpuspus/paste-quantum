@@ -23,7 +23,7 @@ sh tests/small.sh
 | File | What it proves |
 |---|---|
 | `test_check.py` | Changed files, changed signatures, wrong keys and old releases with a new name all get BAD. If something is missing or broken, the answer is STOP. The check also works when you paste it into your own script. |
-| `test_nist.py` | The math is right. NIST, the US standards office that published this type of signature, also publishes 94 test signatures with the right answer for each one. We give the same 94 answers. |
+| `test_nist.py` | The math is right. NIST, the US standards office that published this type of signature, also publishes 94 test signatures with the right answer for each one. We give the same 94 answers. 19 cases run through `check.sh` as it is. The other 75 use forms of this signature that `check.sh` does not accept, so they run through a copy with one changed line. |
 | `test_openssl.py` | OpenSSL agrees with us. It signs random files, and then both tools check the same good and broken copies. This one needs OpenSSL 3.5 or newer, and is skipped without it. |
 | `test_sign.py` | The owner's side works. `sign.sh` makes a key, signs files and adds the check without harming your script. The example stops the fake. The README says the right number of lines. |
 | `small.sh` | The main checks also pass on very small systems, such as `busybox` and Alpine. |

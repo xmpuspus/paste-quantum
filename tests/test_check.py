@@ -1,6 +1,8 @@
 """What check.sh must say about honest, changed and odd input. From the repo root: python3 -m unittest"""
 
+import os
 import shutil
+import subprocess
 import time
 import unittest
 from functools import partial
@@ -25,6 +27,20 @@ class TheFile(Case):
         shutil.copy(SIGNED / "empty-file.sig", self.dir)
         self.write("empty", b"")
         self.says("GOOD", self.check("empty", "empty-file.sig", "tool-1.4.0"))
+
+    def test_color_only_on_a_terminal(self):
+        # The other tests read a pipe, and there the answer never has color.
+        def screen(**more):
+            env = {name: value for name, value in os.environ.items() if name != "NO_COLOR"}
+            ours, theirs = os.openpty()
+            subprocess.run(["sh", CHECK, KEY, "tool-1.4.0", "tool-1.4.0.sig"], cwd=self.dir, stdout=theirs, env={**env, **more}, check=True)
+            shown = os.read(ours, 1000)
+            os.close(theirs)
+            os.close(ours)
+            return shown.split(b":")[0]
+
+        shown = self.side_by_side({"color": screen, "NO_COLOR": partial(screen, NO_COLOR="1")})
+        self.assertEqual(shown, {"color": b"\x1b[1;32mGOOD\x1b[0m", "NO_COLOR": b"GOOD"})
 
     def test_changed_file(self):
         changes = {"bit": flip(HONEST, 5), "longer": HONEST + b"\n", "shorter": HONEST[:-1], "empty": b"", "other": EVIL}

@@ -71,7 +71,7 @@ sign() {
   for f in "$@"; do
     name=${f##*/}
     label=$(printf %s "$name" | od -An -v -tx1 | tr -d ' \n')
-    made=$f.sig.tmp; trap 'rm -f -- "$made"' EXIT
+    made=$f.sig.paste-quantum.tmp; trap 'rm -f -- "$made"' EXIT
     ssl_with_password pkeyutl -sign -rawin -inkey "$home/secret.pem" -passin stdin -in "$f" -out "$made" \
       -pkeyopt "hexcontext-string:$label" || die "Signing $f failed. Is the password right?"
     # Read it back with the same check that your users run.
@@ -97,7 +97,7 @@ add() {
   grep -q '^# ---- end of paste-quantum' "$made" || die "Could not write $made. Your script is unchanged."
   mv -f "$made" "$1"
   echo "Added the check to $1."
-  echo "Now add two lines after the line that downloads your file:"
+  echo "Add two lines after the download, before anything opens the file:"
   echo '  curl -fsSL "$url.sig" -o "$file.sig"'
   echo '  pq_check "$PQ_OWNER" "$file" "$file.sig" "${url##*/}" || exit 1'
   echo "Do not put them inside ( ), \$( ) or a pipe."

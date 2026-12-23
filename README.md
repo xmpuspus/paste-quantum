@@ -50,9 +50,9 @@ pq_check "$PQ_OWNER" "$file" "$file.sig" "${url##*/}" || exit 1    # new: stop i
 
 - `$url` is the address of your download, and `$file` is the place where you save it. Use your own names.
 - `PQ_OWNER` is your public key. Step 2 already set it.
-- `${url##*/}` is the last part of the address, for example `myapp-1.0.0.tar.gz`. The signature covers this name too.
+- `${url##*/}` is the last part of the address, for example `myapp-1.0.0.tar.gz`. The signature covers this name too. If your address ends in something like `?download=1`, write the file name there yourself.
 
-If your script sends the download straight into `tar`, save it to a file first.
+Check the file before anything opens it. If the same line downloads and unpacks, for example with `| tar` or `&& tar`, split it into two lines. The check goes between them.
 
 Put the two lines where `exit 1` ends the whole script. Inside `( )`, `$( )` or a pipe, it ends only that part, and the install goes on.
 
@@ -112,7 +112,7 @@ That does not make those projects unsafe. It shows how rare this check is. [See 
 
 ## You can test it yourself
 
-- All 94 official test cases for this signature type give the right answer. They come from NIST, the US agency that writes [the standard](https://csrc.nist.gov/pubs/fips/205/final).
+- The math gives the right answer for all 94 official test cases of this signature type. They come from NIST, the US agency that writes [the standard](https://csrc.nist.gov/pubs/fips/205/final).
 - OpenSSL signs random files in our tests, and it gives the same answer as this script for each one.
 - The tests run on macOS, Ubuntu, Debian, Fedora, Alpine and busybox. [Here is what each one proves](tests/README.md).
 
