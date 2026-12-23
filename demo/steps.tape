@@ -1,7 +1,7 @@
 # The owner's three commands: make a key, add the check, sign a release.
 Output tmp/steps.mp4
 Source demo/look.tape
-Set Height 570
+Set Height 550
 
 Hide
 Type ". demo/stage.sh && rm install.sh && mv plain-install.sh install.sh && cp release-page/tinycat-1.0.0 . && clear"

@@ -1,0 +1,42 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    env:
+      # Both systems have OpenSSL 3.5 or newer, so the second opinion must run here.
+      PQ_NEED_OPENSSL: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v
+
+  # Small systems without Python. Each one brings its own awk: busybox awk twice, then mawk, then gawk.
+  small:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [busybox, alpine, "debian:stable-slim", fedora]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker run --rm --network none -v "$PWD:/repo:ro" "$IMAGE" sh /repo/tests/small.sh

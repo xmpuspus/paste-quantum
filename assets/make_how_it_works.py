@@ -273,7 +273,7 @@ def flat_palette():
 
 def main():
     key = re.search(
-        r"^PQ_KEY=(\w{64})$", (ROOT / "example/install.sh").read_text(), re.MULTILINE
+        r"^PQ_OWNER=(\w{64})$", (ROOT / "example/install.sh").read_text(), re.MULTILINE
     )[1]
     sig = RELEASE.with_name(RELEASE.name + ".sig")
     pieces = [sig.read_bytes()[16 + i * 208 :][:16].hex() for i in range(14)]

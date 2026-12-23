@@ -94,20 +94,21 @@ pq_check() (
 set -eu
 
 main() {
-  url=${TINYCAT_URL:-https://raw.githubusercontent.com/xmpuspus/paste-quantum/main/example/release}
+  name=tinycat-1.0.0
+  url=${TINYCAT_URL:-https://raw.githubusercontent.com/xmpuspus/paste-quantum/main/example/release}/$name
   bin=${TINYCAT_BIN:-$HOME/.local/bin}
-  file=tinycat-1.0.0
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
+  file=$tmp/$name
 
-  echo "Downloading $file"
-  curl -fsSL "$url/$file" -o "$tmp/$file"
-  curl -fsSL "$url/$file.sig" -o "$tmp/$file.sig"
-  pq_check "$PQ_OWNER" "$tmp/$file" "$tmp/$file.sig" || { echo "Stopped. tinycat was not installed."; exit 1; }
+  echo "Downloading $name"
+  curl -fsSL "$url" -o "$file"
+  curl -fsSL "$url.sig" -o "$file.sig"
+  pq_check "$PQ_OWNER" "$file" "$file.sig" || { echo "Stopped. tinycat was not installed."; exit 1; }
 
   mkdir -p "$bin"
-  chmod +x "$tmp/$file"
-  mv "$tmp/$file" "$bin/tinycat"
+  chmod +x "$file"
+  mv "$file" "$bin/tinycat"
   echo "Installed tinycat in $bin"
 }
 

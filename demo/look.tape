@@ -1,15 +1,15 @@
 # The shared look of all recordings.
 Set Shell "bash"
 Set FontFamily "JetBrainsMono Nerd Font"
-Set FontSize 25
+Set FontSize 26
 Set LineHeight 1.2
 Set Width 1240
-Set Padding 34
-Set Margin 34
+Set Padding 28
+Set Margin 18
 Set MarginFill "#EFE6D8"
-Set BorderRadius 14
+Set BorderRadius 12
 Set WindowBar Colorful
-Set WindowBarSize 46
+Set WindowBarSize 44
 Set TypingSpeed 42ms
 Set Framerate 24
 Set CursorBlink false

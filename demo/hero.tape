@@ -1,7 +1,7 @@
 # The main demo: a real install, then the same install after somebody swaps the file.
 Output tmp/hero.mp4
 Source demo/look.tape
-Set Height 850
+Set Height 830
 
 Hide
 Type ". demo/stage.sh && clear"

@@ -2,14 +2,19 @@
 # paste-quantum, the owner's side: make a key, sign a release, add the check to an install script.
 #
 #   sh sign.sh new                make your key (once)
-#   sh sign.sh FILE...            sign files (each release). Writes FILE.sig next to each one
 #   sh sign.sh add install.sh     put your public key and the check into your install script (once)
+#   sh sign.sh FILE...            sign files (each release). Writes FILE.sig next to each one
 #
 # The secret key stays in ~/.paste-quantum, or in the folder PQ_HOME. OpenSSL 3.5 or newer does the signing.
 set -eu
+umask 077
 home=${PQ_HOME:-$HOME/.paste-quantum}
 here=$(cd "$(dirname "$0")" && pwd)
 die() { echo "$1" >&2; exit 2; }
+
+# Keep the password out of the environment, because every program that we start could read it there.
+given=${PQ_PASSWORD+yes} password=${PQ_PASSWORD-}
+unset PQ_PASSWORD
 
 ssl=
 for try in "${OPENSSL:-openssl}" /opt/homebrew/opt/openssl/bin/openssl /usr/local/opt/openssl/bin/openssl; do
@@ -17,26 +22,35 @@ for try in "${OPENSSL:-openssl}" /opt/homebrew/opt/openssl/bin/openssl /usr/loca
 done
 need_ssl() { [ -n "$ssl" ] || die "Signing needs OpenSSL 3.5 or newer. On a Mac: brew install openssl"; }
 
-# The password goes to OpenSSL through the environment, so it does not show in the process list.
 ask() {
-  [ -n "${PQ_PASSWORD+set}" ] && { export PQ_PASSWORD; return; }
+  [ -z "$given" ] || return 0
   [ -t 0 ] || die "Set PQ_PASSWORD, because there is no keyboard to ask."
-  printf '%s' "$1" >&2; stty -echo; trap 'stty echo' EXIT INT
-  IFS= read -r PQ_PASSWORD; stty echo; trap - EXIT INT; echo >&2; export PQ_PASSWORD
+  printf '%s' "$1" >&2
+  trap 'stty echo' EXIT; trap 'stty echo; exit 130' INT
+  stty -echo; IFS= read -r password; stty echo
+  trap - EXIT INT; echo >&2
 }
+# printf is part of the shell, so the password does not show in the process list.
+ssl_with_password() { printf '%s\n' "$password" | "$ssl" "$@"; }
 
 new() {
   need_ssl
   [ ! -e "$home/secret.pem" ] || die "You already have a key in $home. Move it away first if you really want a new one."
   ask "Choose a password for your new key: "
-  [ ${#PQ_PASSWORD} -ge 8 ] || die "The password needs 8 characters or more."
-  umask 077; mkdir -p "$home"
-  "$ssl" genpkey -algorithm SLH-DSA-SHA2-128s -aes-256-cbc -pass env:PQ_PASSWORD -out "$home/secret.pem"
-  "$ssl" pkey -in "$home/secret.pem" -passin env:PQ_PASSWORD -pubout -outform DER |
-    tail -c 32 | od -An -v -tx1 | tr -d ' \n' >"$home/public.txt"
+  [ ${#password} -ge 8 ] || die "The password needs 8 characters or more."
+  mkdir -p "$home"
+  work=$(mktemp -d "$home/new.XXXXXX"); trap 'rm -rf "$work"' EXIT
+  ssl_with_password genpkey -algorithm SLH-DSA-SHA2-128s -aes-256-cbc -pass stdin -out "$work/secret.pem"
+  ssl_with_password pkey -in "$work/secret.pem" -passin stdin -pubout -outform DER -out "$work/public.der"
+  tail -c 32 "$work/public.der" | od -An -v -tx1 | tr -d ' \n' >"$work/public.txt"
+  [ "$(wc -c <"$work/public.txt")" -eq 64 ] || die "OpenSSL did not give a public key, so there is no new key."
+  # ln refuses to replace a key that somebody made in the meantime.
+  ln "$work/secret.pem" "$home/secret.pem" || die "There is already a key in $home."
+  mv "$work/public.txt" "$home/public.txt"
+
+  case $home in "$HOME"/*) short="~${home#"$HOME"}";; *) short=$home;; esac
   echo "Your public key, safe to share:"
   echo "  $(cat "$home/public.txt")"
-  case $home in "$HOME"/*) short="~${home#"$HOME"}";; *) short=$home;; esac
   echo "Your secret key:"
   echo "  $short/secret.pem"
   echo "Keep a copy in a safe place. Never put it on GitHub."
@@ -50,25 +64,30 @@ sign() {
   for f in "$@"; do
     name=${f##*/}
     label=$(printf %s "$name" | od -An -v -tx1 | tr -d ' \n')
-    "$ssl" pkeyutl -sign -rawin -inkey "$home/secret.pem" -passin env:PQ_PASSWORD -in "$f" -out "$f.sig" \
-      -pkeyopt "hexcontext-string:$label" || die "Signing $f failed."
+    made=$f.sig.tmp; trap 'rm -f "$made"' EXIT
+    ssl_with_password pkeyutl -sign -rawin -inkey "$home/secret.pem" -passin stdin -in "$f" -out "$made" \
+      -pkeyopt "hexcontext-string:$label" || die "Signing $f failed. Is the password right?"
     # Read it back with the same check that your users run.
-    sh "$here/check.sh" "$(cat "$home/public.txt")" "$f" "$f.sig" >/dev/null || die "The new signature of $f did not pass."
+    sh "$here/check.sh" "$(cat "$home/public.txt")" "$f" "$made" >/dev/null || die "The new signature of $f did not pass."
+    chmod 644 "$made"; mv -f "$made" "$f.sig"
     echo "Signed $name"
   done
 }
 
 add() {
   [ $# = 1 ] && [ -f "$1" ] || die "Say which script: sh sign.sh add install.sh"
+  [ ! -h "$1" ] || die "$1 is a link. Give the real file."
   [ -f "$home/public.txt" ] || die "Make a key first: sh sign.sh new"
   ! grep -q '^# ---- paste-quantum' "$1" || die "$1 already has the check."
   case $(head -n 1 "$1") in '#!'*) first=1;; *) first=0;; esac
-  made=$(mktemp)
+  # Build the new script beside the old one and swap them at the end, so a crash leaves the old one whole.
+  made=$1.paste-quantum.tmp; trap 'rm -f "$made"' EXIT
+  cp -p "$1" "$made"
   { head -n "$first" "$1"
     echo "PQ_OWNER=$(cat "$home/public.txt")"
     sed -n '/^# ---- paste-quantum/,/^# ---- end of paste-quantum/p' "$here/check.sh"
     tail -n +$((first + 1)) "$1"; } >"$made"
-  cat "$made" >"$1"; rm -f "$made"
+  mv -f "$made" "$1"
   echo "Added the check to $1."
   echo "Now add two lines after the line that downloads your file:"
   echo '  curl -fsSL "$url.sig" -o "$file.sig"'
