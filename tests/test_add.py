@@ -131,7 +131,7 @@ class Add(Folder):
         script = self.script()
         self.add(script, KEY)
         new = script.read_text()
-        new = new.replace("paste-quantum 0.2.0", "paste-quantum 0.1.0")
+        new = new.replace("paste-quantum 0.2.1", "paste-quantum 0.1.0")
         for line in "PQ_OWNER=%s", 'PQ_OWNER="%s"', "PQ_OWNER='%s' # my key", 'MINE=%s\nPQ_OWNER="$MINE"':
             text = new.replace(f'PQ_OWNER="{KEY}"', line % ("0123456789abcdef" * 4))
             script.write_text(text + '# TODO: use minisig2\necho "Moving to minisig2"\ncurl -fsSL "$url.sig" -o "$file.sig"\n')

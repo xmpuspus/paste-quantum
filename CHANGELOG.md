@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+
+You do not have to change anything. Your keys, signatures and pasted copies from 0.2.0 still work.
+
+- A new recipe checks your published files every hour, and tells you when somebody swaps one.
+- `add.sh` now tells you when an older minisign made your key.
+- STOP was hard to read on a white window, so it has another color.
+- The log line for audits had an empty checksum on small Linux systems. It works there now.
+
 ## 0.2.0
 
 You now sign with minisign 2, and the check reads its signatures. Signatures and keys from 0.1.0 do not work any more. To change from 0.1.0:
