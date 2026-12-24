@@ -138,13 +138,19 @@ jobs:
           FILES: https://example.com/myapp-1.0.0-linux.tar.gz https://example.com/myapp-1.0.0-mac.tar.gz
         run: |
           for url in $FILES; do
-            file=${url##*/}
-            curl -fsSL "$url" -o "$file" && curl -fsSL "$url.minisig2" -o "$file.minisig2"
+            file=$(mktemp -d)/${url##*/}
+            curl -fsSL "$url" -o "$file"
+            curl -fsSL "$url.minisig2" -o "$file.minisig2"
             sh check.sh "$KEY" "$file"
           done
 ```
 
-Copy `check.sh` into the repo of this job. If you can, use another account than the one that holds the files, because a thief there can also stop the job. The fake files of OVHcloud were up for an hour and a half, so a daily job is too slow.
+Copy `check.sh` into the repo of this job.
+
+- Use another account than the one that holds the files. A thief there can also stop the job.
+- The fake files of OVHcloud were up for an hour and a half, so a daily job is too slow.
+- In a public repo, GitHub turns the job off after 60 days without a change. Use a private repo, or turn it on again.
+- A thief who controls the server can show the real file to this job only. So a pass does not prove that all users get it.
 
 ## You want CI to find an old copy of the check
 

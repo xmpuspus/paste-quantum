@@ -154,7 +154,7 @@ Until then, treat it as an extra lock and keep the ones you have.
 
 **Why not `ssh-keygen`?** It can check signatures too, and macOS has it. If all your users have it, it is a good choice. Small Linux systems often do not, and its usual keys are not post-quantum.
 
-**Does this stop hackers?** It stops one kind of attack: somebody swaps the file that your users download. We looked at 20 real attacks from 2024 to 2026. A signature on a file could have helped in 5 of them, and maybe in 3 more. Several of the others began with a stolen password, and there a second step at login helps more. [See all 20, and what could have helped](docs/attacks.md).
+**Does this stop hackers?** It stops one kind of attack: somebody swaps the file that your users download. We looked at 20 real attacks from 2024 to 2026. A signature could have helped in 5 of them, and maybe in 3 more. Those are other places for a signature, such as packages and bank details. Several of the others began with a stolen password, and there a second step at login helps more. [See all 20, and what could have helped](docs/attacks.md).
 
 **Does this make my app safe from quantum computers?** No. It guards one thing: the file that your install script downloads. The script itself still arrives over HTTPS, which uses older signatures. One day, a large quantum computer could fake the script and remove the check.
 

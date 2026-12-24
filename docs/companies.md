@@ -10,7 +10,7 @@ This page answers the questions that a security team asks first. The check is fr
 | A Dockerfile or CI job that downloads a tool signed with minisign 2 | Use this, with the owner's key in your own repo |
 | Container images | Use [cosign](https://docs.sigstore.dev/cosign/verifying/verify/) |
 | CI jobs that have GitHub's `gh` tool | Use [GitHub attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations). They also show which workflow made the file |
-| Downloads from GitHub, for users who have `gh` | Turn on [immutable releases](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases). Nobody can swap a file there, and you do not keep a key. Users check a file with `gh release verify-asset` |
+| Downloads from GitHub, for users who have `gh` | Turn on [immutable releases](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases). Nobody can swap a file there, and you do not keep a key. Users check a file with `gh release verify-asset`. A thief with your account can still publish a new release |
 | Apps that update themselves | Use [TUF](https://theupdateframework.github.io/specification/latest/). It also stops old versions |
 | US national security systems, or work that needs a FIPS-validated module | Do not use this |
 

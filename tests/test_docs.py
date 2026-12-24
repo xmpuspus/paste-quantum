@@ -213,12 +213,25 @@ class Docs(unittest.TestCase):
 
         done = job("real")
         self.assertEqual((done.returncode, done.stderr.count("GOOD")), (0, 2), done.stderr)
-        # Only the last file is a fake. Then its signature is gone.
-        self.swap(names[1])
-        done = job("fake")
-        self.assertEqual((done.returncode, done.stderr.count("GOOD"), done.stderr.count("BAD")), (1, 1, 1), done.stderr)
-        (self.web / f"{names[0]}.minisig2").unlink()
-        self.assertNotEqual(job("gone").returncode, 0)
+        for n, name in enumerate(names):
+            self.swap(name)
+            done = job(f"fake {n}")
+            self.assertEqual((done.returncode, done.stderr.count("BAD")), (1, 1), done.stderr)
+            (self.web / name).write_text("hello")
+        # The same name in two folders. The second one is gone, and the job must not look at the first one again.
+        (self.web / "mirror").mkdir()
+        env["FILES"] = " ".join(f"{self.env['WEB']}{folder}/{names[0]}" for folder in ("", "/mirror"))
+        self.assertNotEqual(job("no second file").returncode, 0)
+        shutil.copy(self.web / names[0], self.web / "mirror")
+        self.assertNotEqual(job("no second signature").returncode, 0)
+        shutil.copy(self.web / f"{names[0]}.minisig2", self.web / "mirror")
+        self.assertEqual(job("both").returncode, 0)
+        # A published file with the name of the checker must not replace the checker.
+        (self.web / "check.sh").write_text("touch ran; exit 0")
+        env["FILES"] = f"{self.env['WEB']}/check.sh"
+        shutil.copy(self.web / f"{names[0]}.minisig2", self.web / "check.sh.minisig2")
+        self.assertEqual(job("the name of the checker").returncode, 1)
+        self.assertFalse((self.dir / "the name of the checker/ran").exists())
 
     def test_log_line(self):
         self.owner("minisign -Sm myapp-1.0.0-linux.tar.gz")

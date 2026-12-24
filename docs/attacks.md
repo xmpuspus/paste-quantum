@@ -1,18 +1,17 @@
 # What could have helped in 20 real attacks
 
-| Simple thing | Helps | Maybe | Cannot tell |
-|---|---|---|---|
-| A signature on a file, which shows who made it | 5 | 3 | 0 |
-| A password manager, a second step at login, or updates | 4 | 0 | 3 |
-| A separate copy of the data, to restore it | 3 | 0 | 0 |
-| A call to a number that you already had | 3 | 0 | 0 |
-| A signed list of files | 0 | 1 | 0 |
-| A signed log | 0 | 0 | 2 |
-| A check of a connection | 0 | 0 | 0 |
+| Simple thing | Helps | Maybe |
+|---|---|---|
+| A signature on a file, which shows who made it | 5 | 3 |
+| A password manager, a second step at login, or updates | 4 | 0 |
+| A separate copy of the data, to restore it | 3 | 0 |
+| A call to a number that you already had | 3 | 0 |
+| A signed list of files | 0 | 1 |
+| A check of a connection | 0 | 0 |
 
 These are our judgments from public reports. They do not show that the victims would have used these tools.
 
-One attack can count in more than one line. In 7 of the 20 cases, we cannot show that any of the seven things in our table helps.
+One attack can count in more than one line. In 7 of the 20 cases, we cannot show that one of these six things helps.
 
 ## How each attack began, and what could have helped
 
@@ -30,14 +29,14 @@ One attack can count in more than one line. In 7 of the 20 cases, we cannot show
 | 10 | [Askul, Japan](https://pdf.irpocket.com/C2678/PDLX/Lwee/XqJV.pdf), October 2025 | A contractor's stolen password worked without a second step at login. | A second step at login. A separate copy, to restore the data |
 | 11 | [IDCF Cloud, Japan](https://www.idcf.jp/news/topics/20261027001), October 2026 | Attackers used a flaw in the login system for customers. | A separate copy, to restore the data |
 | 12 | [A trading firm in Singapore](https://www.police.gov.sg/media-hub/news/2024/08/20240803_international_cooperation_leading_to_the_biggest_recovery_of_over_usd_40_mil), July 2024 | An email from a false supplier gave a new bank account. | A call to a number that the firm already had, or signed bank details |
-| 13 | [City of Portland, USA](https://www.dailytidings.com/portland-recovers-6-7-million-paid-to-fraudster-who-posed-as-vendor-on-bull-run-water-project/), March 2025 | A false supplier got the bank account changed. | A call to a number that the city already had, or signed bank details |
+| 13 | [City of Portland, USA](https://www.wweek.com/news/city/2025/08/29/city-recovers-67-million-from-scam-that-targeted-the-water-bureau/), March 2025 | A false supplier got the bank account changed. The city got the money back later. | A call to a number that the city already had, or signed bank details |
 | 14 | [City of Mobile, USA](https://mynbc15.com/news/local/mayor-multiple-warning-signs-missed-before-mobiles-147-million-loss), October 2026 | Emails from a false builder got the bank account changed. | A call to a number that the city already had, or signed bank details |
 | 15 | [Customers of Snowflake](https://cloud.google.com/blog/topics/threat-intelligence/unc5537-snowflake-data-theft-extortion), a data service, spring 2024 | Old stolen passwords were enough, without a second step at login. | A password manager and a second step at login |
 | 16 | [Coupang, South Korea](https://www.msit.go.kr/eng/bbs/view.do?sCode=eng&mPid=2&mId=4&bbsSeqNo=42&nttSeqNo=1221), 2025 | The ministry says that a former employee used a secret key. | None that we can show. Change such a key when its user leaves |
-| 17 | [Canvas](https://admin.smc.edu/administration/information-technology/documents/InstructurebyCanvas-Incident-Fact-Sheet.pdf), a learning website, April and May 2026 | Attackers used flaws in the website through free teacher accounts. | None of the seven. Only the company could fix it |
-| 18 | [911 S5](https://www.ic3.gov/PSA/2024/PSA240529), stopped in May 2024 | Free VPN apps and pirated programs let criminals use people's internet connections. | None of the seven. Do not install such programs |
-| 19 | [BADBOX 2.0](https://www.ic3.gov/PSA/2025/PSA250605), 2025 | Cheap TV boxes came with harmful software, or got it during setup. | None of the seven. Buy Android devices that are Play Protect certified |
-| 20 | [IPIDEA](https://cloud.google.com/blog/topics/threat-intelligence/disrupting-largest-residential-proxy-network), disrupted in January 2026 | Google says that apps secretly shared people's internet connections. | None of the seven. Avoid apps that pay you for your connection |
+| 17 | [Canvas](https://admin.smc.edu/administration/information-technology/documents/InstructurebyCanvas-Incident-Fact-Sheet.pdf), a learning website, April and May 2026 | Attackers used flaws in the website through free teacher accounts. | None of the six. Only the company could fix it |
+| 18 | [911 S5](https://www.ic3.gov/PSA/2024/PSA240529), stopped in May 2024 | Free VPN apps and pirated programs let criminals use people's internet connections. | None of the six. Do not install such programs |
+| 19 | [BADBOX 2.0](https://www.ic3.gov/PSA/2025/PSA250605), 2025 | Cheap TV boxes came with harmful software, or got it during setup. | None of the six. Buy Android devices that are Play Protect certified |
+| 20 | [IPIDEA](https://cloud.google.com/blog/topics/threat-intelligence/disrupting-largest-residential-proxy-network), disrupted in January 2026 | Google says that apps secretly shared people's internet connections. | None of the six. Avoid apps that pay you for your connection |
 
 ## How we chose the attacks
 
