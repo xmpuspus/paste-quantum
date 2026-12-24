@@ -101,7 +101,7 @@ fi
 joined() { after_block "$script" | grep -v '^ *#' | sed -e ':a' -e '/\\$/N; s/\\\n//; ta'; }  # a line can end in a backslash
 # People can forget the exit after the check. This is only a reminder: we do not try to understand the whole script.
 if joined | awk '{ printf "%s%s", $0, (/(&&|[|][|])[ \t]*$/ ? " " : "\n") }' |
-  grep -E '(^|[^A-Za-z0-9_])pq_check[[:space:]]' | grep -vE '[|][|].*exit' >&2; then
+  grep -E '(^|[^A-Za-z0-9_])pq_check[[:space:]]' | grep -vE 'pq_check[[:space:]].*[|][|].*exit' >&2; then
   echo "Does your script stop there after a BAD or a STOP? If not, end the check with: || exit 1" >&2
 fi
 # Look for a download that goes straight into another tool.

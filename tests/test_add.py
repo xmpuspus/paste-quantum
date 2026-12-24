@@ -289,6 +289,7 @@ class Add(Folder):
             f"{check} || true": 1,
             f"{check} &&\n  tar xf f": 1,
             f"{check} | cat": 1,
+            f"cd . || exit 1; {check}": 1,
             f"{check} || exit 1": 0,
             f"{check} ||\n  exit 1": 0,
             f"{check} \\\n  || exit 1": 0,
