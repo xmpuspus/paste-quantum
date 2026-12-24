@@ -148,7 +148,7 @@ jobs:
           done
 ```
 
-Copy `check.sh` into the repo of this job. Each address must end in the file name.
+Copy `check.sh` into the repo of this job. Each address must end in the file name. Two different files must not have the same name, because the job could take one for the other.
 
 If the names of your files do not show the version, a thief can put an old file there, and the job passes. So [sign the version too](#your-file-names-do-not-show-the-version), and use this line for the check:
 
@@ -156,7 +156,8 @@ If the names of your files do not show the version, a thief can put an old file 
 sh check.sh "$KEY" "$file" "$file.minisig2" "v1.0.0/${url##*/}"
 ```
 
-- GitHub sends the email about a failed run to the person who last changed the `cron` line. Make sure that this person reads it.
+- GitHub tells only the person who last changed the `cron` line, or who last turned the job on again.
+- That person must switch on [emails about failed runs](https://docs.github.com/en/subscriptions-and-notifications/how-tos/managing-github-actions-notifications).
 - Use another account than the one that holds the files. A thief there can also stop the job.
 - The fake files of OVHcloud were up for an hour and a half, so a daily job is too slow.
 - In a public repo, GitHub turns the job off after 60 days without a change. Use a private repo, or turn it on again.

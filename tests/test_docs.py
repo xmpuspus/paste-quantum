@@ -202,7 +202,7 @@ class Docs(unittest.TestCase):
             (self.web / name).write_text("hello")
         self.owner(f"minisign -Sm {' '.join(names)}")
         text = commands("recipes.md", "You want to know when somebody swaps your published files", "yaml")[0]
-        self.assertRegex(text, r'cron: "[1-5]?\d \* \* \* \*"\n', "every hour")
+        self.assertRegex(text, r'^on:\n  schedule:\n    - cron: "[1-5]?\d \* \* \* \*"\njobs:\n', "every hour")
         files = re.search(r"FILES: (.*)", text)[1].replace("https://example.com", self.env["WEB"])
         self.assertEqual([f.rpartition("/")[2] for f in files.split()], list(names))
         env = {**self.env, "KEY": self.key, "FILES": files}
@@ -269,7 +269,8 @@ class Docs(unittest.TestCase):
                 line = next(text for text in log.splitlines() if text.startswith("echo"))
                 args = ["/bin/sh", "-c", f"code=0 key=x file=myapp-1.0.0-linux.tar.gz\n{line}"]
                 done = subprocess.run(args, cwd=self.web, env={"PATH": str(folder)}, capture_output=True, text=True, check=False)
-                self.assertRegex(done.stdout, r" sha256=[0-9a-f]{64} key=x\n$", tool)
+                sha = hashlib.sha256((self.web / "myapp-1.0.0-linux.tar.gz").read_bytes()).hexdigest()
+                self.assertTrue(done.stdout.endswith(f" sha256={sha} key=x\n"), (tool, done.stdout))
 
     @unittest.skipUnless(SSL, "no OpenSSL 3.5 or newer here")
     def test_openssl_commands(self):
