@@ -138,8 +138,9 @@ jobs:
           KEY: THE_PUBLIC_KEY
           FILES: https://example.com/myapp-1.0.0-linux.tar.gz https://example.com/myapp-1.0.0-mac.tar.gz
         run: |
-          [ "$FILES" ]
-          for url in $FILES; do
+          set -- $FILES
+          [ $# -gt 0 ]
+          for url; do
             file=$(mktemp -d)/${url##*/}
             curl -fsSL "$url" -o "$file"
             curl -fsSL "$url.minisig2" -o "$file.minisig2"
@@ -147,8 +148,15 @@ jobs:
           done
 ```
 
-Copy `check.sh` into the repo of this job, and let GitHub send you an email about failed runs. Each address must end in the file name.
+Copy `check.sh` into the repo of this job. Each address must end in the file name.
 
+If the names of your files do not show the version, a thief can put an old file there, and the job passes. So [sign the version too](#your-file-names-do-not-show-the-version), and use this line for the check:
+
+```sh
+sh check.sh "$KEY" "$file" "$file.minisig2" "v1.0.0/${url##*/}"
+```
+
+- GitHub sends the email about a failed run to the person who last changed the `cron` line. Make sure that this person reads it.
 - Use another account than the one that holds the files. A thief there can also stop the job.
 - The fake files of OVHcloud were up for an hour and a half, so a daily job is too slow.
 - In a public repo, GitHub turns the job off after 60 days without a change. Use a private repo, or turn it on again.

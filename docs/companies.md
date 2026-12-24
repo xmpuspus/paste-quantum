@@ -84,7 +84,7 @@ The safest place for the secret key is a computer that is not your CI. If you mu
 
 A thief who controls the approved job can still sign a fake. For your most important tools, add a second signature from a person.
 
-This happened to TanStack, a popular web library, on 11 May 2026. Attackers got into its build job and published 84 bad files in six minutes. The files had valid build signatures, because the attackers ran their code inside the real build job. [Unit 42 describes the attack](https://unit42.paloaltonetworks.com/monitoring-npm-supply-chain-attacks/). A key that is never on the build computer does not sign such a file.
+This happened to TanStack, a popular web library, on 11 May 2026. Attackers got into its build job and published 84 bad files in six minutes. The files had valid build signatures, because the attackers ran their code inside the real build job. [Unit 42 describes the attack](https://unit42.paloaltonetworks.com/monitoring-npm-supply-chain-attacks/). If the key is never on the build computer, the attackers cannot sign there. They can still put a bad file into the list. So the person who approves must first check that each file belongs to the release.
 
 We did not find a cloud key service that can make these signatures. minisign puts the label `minisign` inside each signature. Google's key service signs this type, but [its documents](https://docs.cloud.google.com/kms/docs/create-validate-signatures) do not show a way to add a label. Amazon and Azure do not list this type. We read their documents on 23 December 2026, and we did not test the services.
 
