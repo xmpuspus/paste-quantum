@@ -7,11 +7,11 @@
 # It says GOOD (exit 0), BAD (exit 1), or STOP when it could not check (exit 2). MIT License.
 # To use it in your own install script, run add.sh, or paste the part between the two marker lines.
 
-# ---- paste-quantum 0.2.0 ---- https://github.com/xmpuspus/paste-quantum
+# ---- paste-quantum 0.2.1 ---- https://github.com/xmpuspus/paste-quantum
 # shellcheck disable=SC2015,SC2016,SC2059
 pq_check() (
   say() { if [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then printf '\033[1;%sm%s\033[0m: %s\n' "$@"; else shift; printf '%s: %s\n' "$@"; fi >&2; }
-  cannot() { say 33 STOP "$1, so nothing was checked."; exit 2; }
+  cannot() { say 35 STOP "$1, so nothing was checked."; exit 2; }
   bad() { say 31 BAD "$1 Do not use it."; exit 1; }
   sum() { o=$(sh -c "$sha") && printf %.64s "$o"; }
   raw() { awk -v h="$1" 'BEGIN { for (i = 0; i < 256; i++) o[sprintf("%02x", i)] = sprintf("\\%03o", i)

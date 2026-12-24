@@ -1,10 +1,10 @@
 #!/bin/sh
 PQ_OWNER="U0ydRlJ3Uy3xJsptM2tr86nOaqWhSI5o4elYp++ejCcWZNd/5ECdRQ8J"
-# ---- paste-quantum 0.2.0 ---- https://github.com/xmpuspus/paste-quantum
+# ---- paste-quantum 0.2.1 ---- https://github.com/xmpuspus/paste-quantum
 # shellcheck disable=SC2015,SC2016,SC2059
 pq_check() (
   say() { if [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then printf '\033[1;%sm%s\033[0m: %s\n' "$@"; else shift; printf '%s: %s\n' "$@"; fi >&2; }
-  cannot() { say 33 STOP "$1, so nothing was checked."; exit 2; }
+  cannot() { say 35 STOP "$1, so nothing was checked."; exit 2; }
   bad() { say 31 BAD "$1 Do not use it."; exit 1; }
   sum() { o=$(sh -c "$sha") && printf %.64s "$o"; }
   raw() { awk -v h="$1" 'BEGIN { for (i = 0; i < 256; i++) o[sprintf("%02x", i)] = sprintf("\\%03o", i)

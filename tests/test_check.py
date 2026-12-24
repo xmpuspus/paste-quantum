@@ -1,6 +1,7 @@
 """What check.sh must say about honest, changed and odd input. From the repo root: python3 -m unittest"""
 
 import os
+import select
 import shutil
 import subprocess
 import time
@@ -39,17 +40,20 @@ class TheFile(Case):
 
     def test_color_only_on_a_terminal(self):
         # The other tests read a pipe, and there the answer never has color.
-        def screen(**more):
+        def screen(file="tool-1.4.0", **more):
             env = {name: value for name, value in os.environ.items() if name != "NO_COLOR"}
             ours, theirs = os.openpty()
-            subprocess.run(["sh", CHECK, KEY, "tool-1.4.0"], cwd=self.dir, stderr=theirs, env={**env, **more}, check=True)
-            shown = os.read(ours, 1000)
+            subprocess.run(["sh", CHECK, KEY, file], cwd=self.dir, stderr=theirs, env={**env, **more}, check=False)
+            shown = os.read(ours, 1000) if select.select([ours], [], [], 5)[0] else b""
             os.close(theirs)
             os.close(ours)
             return shown.split(b":")[0]
 
-        shown = self.side_by_side({"color": screen, "NO_COLOR": partial(screen, NO_COLOR="1")})
-        self.assertEqual(shown, {"color": b"\x1b[1;32mGOOD\x1b[0m", "NO_COLOR": b"GOOD"})
+        self.write("fake", b"x")
+        self.write("fake.minisig2", (self.dir / "tool-1.4.0.minisig2").read_bytes())
+        jobs = {"color": screen, "NO_COLOR": partial(screen, NO_COLOR="1"), "bad": partial(screen, "fake"), "stop": partial(screen, "gone")}
+        want = {"color": b"\x1b[1;32mGOOD\x1b[0m", "NO_COLOR": b"GOOD", "bad": b"\x1b[1;31mBAD\x1b[0m", "stop": b"\x1b[1;35mSTOP\x1b[0m"}
+        self.assertEqual(self.side_by_side(jobs), want)
 
     def test_changed_file(self):
         changes = {"bit": flip(HONEST, 5), "longer": HONEST + b"\n", "shorter": HONEST[:-1], "empty": b"", "other": EVIL}

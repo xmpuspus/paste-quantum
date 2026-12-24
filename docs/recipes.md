@@ -120,6 +120,49 @@ If somebody swaps the file, the build stops.
 
 GitHub stops a step at the first command that fails, so the job ends at a BAD.
 
+## You want to know when somebody swaps your published files
+
+The check in your install script stops a fake at your users. This job tells you about it. Every hour, it downloads your files like a user does, and it fails if one of them is not yours.
+
+```yaml
+on:
+  schedule:
+    - cron: "17 * * * *"
+jobs:
+  published:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          KEY: THE_PUBLIC_KEY
+          FILES: https://example.com/myapp-1.0.0-linux.tar.gz https://example.com/myapp-1.0.0-mac.tar.gz
+        run: |
+          set -- $FILES
+          [ $# -gt 0 ]
+          for url; do
+            file=$(mktemp -d)/${url##*/}
+            curl -fsSL "$url" -o "$file"
+            curl -fsSL "$url.minisig2" -o "$file.minisig2"
+            sh check.sh "$KEY" "$file"
+          done
+```
+
+Copy `check.sh` into the repo of this job. Each address must end in the file name. Two different files must not have the same name, because the job could take one for the other.
+
+If the names of your files do not show the version, a thief can put an old file there, and the job passes. So [sign the version too](#your-file-names-do-not-show-the-version), and use this line for the check:
+
+```sh
+sh check.sh "$KEY" "$file" "$file.minisig2" "v1.0.0/${url##*/}"
+```
+
+- GitHub tells only the person who last changed the `cron` line, or who last turned the job on again.
+- That person must switch on [emails about failed runs](https://docs.github.com/en/subscriptions-and-notifications/how-tos/managing-github-actions-notifications).
+- Use another account than the one that holds the files. A thief there can also stop the job.
+- The fake files of OVHcloud were up for an hour and a half, so a daily job is too slow.
+- In a public repo, GitHub turns the job off after 60 days without a change. Use a private repo, or turn it on again.
+- A thief who controls the server can show the real file to this job only. So a pass does not prove that all users get it.
+
 ## You want CI to find an old copy of the check
 
 `add.sh --same` compares the check in your script with the one in this project. It ends with 1 if they are different, or if somebody edited your copy.

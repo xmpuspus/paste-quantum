@@ -5,6 +5,7 @@ at the end. This needs minisign 2, and is skipped without it. Set PQ_NEED_ALL=1 
 """
 
 import functools
+import hashlib
 import http.server
 import os
 import pathlib
@@ -195,6 +196,58 @@ class Docs(unittest.TestCase):
             self.assertEqual(done.returncode, code, done.stderr)
             self.swap("tool-1.4.0")
 
+    def test_hourly_job(self):
+        names = "myapp-1.0.0-linux.tar.gz", "myapp-1.0.0-mac.tar.gz"
+        for name in names:
+            (self.web / name).write_text("hello")
+        self.owner(f"minisign -Sm {' '.join(names)}")
+        text = commands("recipes.md", "You want to know when somebody swaps your published files", "yaml")[0]
+        self.assertRegex(text, r'^on:\n  schedule:\n    - cron: "[1-5]?\d \* \* \* \*"\njobs:\n', "every hour")
+        files = re.search(r"FILES: (.*)", text)[1].replace("https://example.com", self.env["WEB"])
+        self.assertEqual([f.rpartition("/")[2] for f in files.split()], list(names))
+        env = {**self.env, "KEY": self.key, "FILES": files}
+        text = textwrap.dedent(text.split("run: |\n")[1])
+
+        def job(name):
+            (self.dir / name).mkdir()
+            shutil.copy(CHECK, self.dir / name / "check.sh")
+            return subprocess.run(["bash", "-e", "-c", text], cwd=self.dir / name, env=env, capture_output=True, text=True, check=False)
+
+        done = job("real")
+        self.assertEqual((done.returncode, done.stderr.count("GOOD")), (0, 2), done.stderr)
+        for n, name in enumerate(names):
+            self.swap(name)
+            done = job(f"fake {n}")
+            self.assertEqual((done.returncode, done.stderr.count("BAD")), (1, 1), done.stderr)
+            (self.web / name).write_text("hello")
+        for empty in "", "   ":
+            env["FILES"] = empty
+            self.assertNotEqual(job(f"an empty list {len(empty)}").returncode, 0)
+        # The same name in two folders. The second one is gone, and the job must not look at the first one again.
+        (self.web / "mirror").mkdir()
+        env["FILES"] = " ".join(f"{self.env['WEB']}{folder}/{names[0]}" for folder in ("", "/mirror"))
+        self.assertNotEqual(job("no second file").returncode, 0)
+        shutil.copy(self.web / names[0], self.web / "mirror")
+        self.assertNotEqual(job("no second signature").returncode, 0)
+        shutil.copy(self.web / f"{names[0]}.minisig2", self.web / "mirror")
+        self.assertEqual(job("both").returncode, 0)
+        # A published file with the name of the checker must not replace the checker.
+        (self.web / "check.sh").write_text("touch ran; exit 0")
+        env["FILES"] = f"{self.env['WEB']}/check.sh"
+        shutil.copy(self.web / f"{names[0]}.minisig2", self.web / "check.sh.minisig2")
+        self.assertEqual(job("the name of the checker").returncode, 1)
+        self.assertFalse((self.dir / "the name of the checker/ran").exists())
+        # The name does not show the version. With the other line, the file of version 1 cannot pass as version 2.
+        line = commands("recipes.md", "You want to know when somebody swaps your published files")[0].strip()
+        self.assertEqual(text.count('sh check.sh "$KEY" "$file"\n'), 1)
+        text = text.replace('sh check.sh "$KEY" "$file"\n', line + "\n")
+        (self.web / "myapp-linux").write_text("version 1")
+        self.owner(commands("recipes.md", "Your file names do not show the version")[0])
+        env["FILES"] = f"{self.env['WEB']}/myapp-linux"
+        self.assertEqual(job("version 1").returncode, 0)
+        text = text.replace("v1.0.0/", "v2.0.0/")
+        self.assertEqual(job("version 2").returncode, 1)
+
     def test_log_line(self):
         self.owner("minisign -Sm myapp-1.0.0-linux.tar.gz")
         log = commands("companies.md", "The exit code is made for scripts, and you add the log line")[0]
@@ -203,8 +256,21 @@ class Docs(unittest.TestCase):
             args = ["sh", "-c", f"key='{self.key}' file=myapp-1.0.0-linux.tar.gz\n{log}"]
             done = subprocess.run(args, cwd=self.web, env=self.env, capture_output=True, text=True, check=False)
             self.assertEqual(done.returncode, code, word)
-            self.assertRegex(done.stdout, rf"^\S+Z paste-quantum exit={code} file=\S+ sha256=[0-9a-f]{{64}} key=U0\S{{54}}\n$")
+            sha = hashlib.sha256((self.web / "myapp-1.0.0-linux.tar.gz").read_bytes()).hexdigest()
+            self.assertRegex(done.stdout, rf"^\S+Z paste-quantum exit={code} file=\S+ sha256={sha} key=U0\S{{54}}\n$")
             self.swap()
+        # Each system has one of these two tools, and the line must work with either one.
+        for tool in "sha256sum", "shasum":
+            if shutil.which(tool):
+                folder = self.dir / f"only {tool}"
+                folder.mkdir()
+                for name in tool, "cut", "sh", "date":
+                    (folder / name).symlink_to(shutil.which(name))
+                line = next(text for text in log.splitlines() if text.startswith("echo"))
+                args = ["/bin/sh", "-c", f"code=0 key=x file=myapp-1.0.0-linux.tar.gz\n{line}"]
+                done = subprocess.run(args, cwd=self.web, env={"PATH": str(folder)}, capture_output=True, text=True, check=False)
+                sha = hashlib.sha256((self.web / "myapp-1.0.0-linux.tar.gz").read_bytes()).hexdigest()
+                self.assertTrue(done.stdout.endswith(f" sha256={sha} key=x\n"), (tool, done.stdout))
 
     @unittest.skipUnless(SSL, "no OpenSSL 3.5 or newer here")
     def test_openssl_commands(self):
