@@ -10,6 +10,7 @@ This page answers the questions that a security team asks first. The check is fr
 | A Dockerfile or CI job that downloads a tool signed with minisign 2 | Use this, with the owner's key in your own repo |
 | Container images | Use [cosign](https://docs.sigstore.dev/cosign/verifying/verify/) |
 | CI jobs that have GitHub's `gh` tool | Use [GitHub attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations). They also show which workflow made the file |
+| Downloads from GitHub, for users who have `gh` | Turn on [immutable releases](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases). Nobody can swap a file there, and you do not keep a key. Users check a file with `gh release verify-asset` |
 | Apps that update themselves | Use [TUF](https://theupdateframework.github.io/specification/latest/). It also stops old versions |
 | US national security systems, or work that needs a FIPS-validated module | Do not use this |
 
@@ -83,6 +84,8 @@ The safest place for the secret key is a computer that is not your CI. If you mu
 
 A thief who controls the approved job can still sign a fake. For your most important tools, add a second signature from a person.
 
+This happened to TanStack, a popular web library, on 11 May 2026. Attackers got into its build job and published 84 bad files in six minutes. The files had valid build signatures, because the real build job made them. [Unit 42 describes the attack](https://unit42.paloaltonetworks.com/monitoring-npm-supply-chain-attacks/). A key that is never on the build computer does not sign such a file.
+
 We did not find a cloud key service that can make these signatures. minisign puts the label `minisign` inside each signature. Google's key service signs this type, but [its documents](https://docs.cloud.google.com/kms/docs/create-validate-signatures) do not show a way to add a label. Amazon and Azure do not list this type. We read their documents on 23 December 2026, and we did not test the services.
 
 ## The exit code is made for scripts, and you add the log line
@@ -97,7 +100,7 @@ For an audit, put a log line around the check in your CI job. The check itself d
 
 ```sh
 code=0; sh check.sh "$key" "$file" || code=$?
-echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) paste-quantum exit=$code file=$file sha256=$(shasum -a 256 "$file" | cut -c1-64) key=$key"
+echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) paste-quantum exit=$code file=$file sha256=$({ sha256sum "$file" || shasum -a 256 "$file"; } 2>/dev/null | cut -c1-64) key=$key"
 exit $code
 ```
 

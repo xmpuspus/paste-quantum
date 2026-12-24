@@ -195,6 +195,31 @@ class Docs(unittest.TestCase):
             self.assertEqual(done.returncode, code, done.stderr)
             self.swap("tool-1.4.0")
 
+    def test_hourly_job(self):
+        names = "myapp-1.0.0-linux.tar.gz", "myapp-1.0.0-mac.tar.gz"
+        for name in names:
+            (self.web / name).write_text("hello")
+        self.owner(f"minisign -Sm {' '.join(names)}")
+        text = commands("recipes.md", "You want to know when somebody swaps your published files", "yaml")[0]
+        files = re.search(r"FILES: (.*)", text)[1].replace("https://example.com", self.env["WEB"])
+        self.assertEqual([f.rpartition("/")[2] for f in files.split()], list(names))
+        env = {**self.env, "KEY": self.key, "FILES": files}
+        text = textwrap.dedent(text.split("run: |\n")[1])
+
+        def job(name):
+            (self.dir / name).mkdir()
+            shutil.copy(CHECK, self.dir / name / "check.sh")
+            return subprocess.run(["bash", "-e", "-c", text], cwd=self.dir / name, env=env, capture_output=True, text=True, check=False)
+
+        done = job("real")
+        self.assertEqual((done.returncode, done.stderr.count("GOOD")), (0, 2), done.stderr)
+        # Only the last file is a fake. Then its signature is gone.
+        self.swap(names[1])
+        done = job("fake")
+        self.assertEqual((done.returncode, done.stderr.count("GOOD"), done.stderr.count("BAD")), (1, 1, 1), done.stderr)
+        (self.web / f"{names[0]}.minisig2").unlink()
+        self.assertNotEqual(job("gone").returncode, 0)
+
     def test_log_line(self):
         self.owner("minisign -Sm myapp-1.0.0-linux.tar.gz")
         log = commands("companies.md", "The exit code is made for scripts, and you add the log line")[0]
@@ -205,6 +230,17 @@ class Docs(unittest.TestCase):
             self.assertEqual(done.returncode, code, word)
             self.assertRegex(done.stdout, rf"^\S+Z paste-quantum exit={code} file=\S+ sha256=[0-9a-f]{{64}} key=U0\S{{54}}\n$")
             self.swap()
+        # Each system has one of these two tools, and the line must work with either one.
+        for tool in "sha256sum", "shasum":
+            if shutil.which(tool):
+                folder = self.dir / f"only {tool}"
+                folder.mkdir()
+                for name in tool, "cut", "sh", "date":
+                    (folder / name).symlink_to(shutil.which(name))
+                line = next(text for text in log.splitlines() if text.startswith("echo"))
+                args = ["/bin/sh", "-c", f"code=0 key=x file=myapp-1.0.0-linux.tar.gz\n{line}"]
+                done = subprocess.run(args, cwd=self.web, env={"PATH": str(folder)}, capture_output=True, text=True, check=False)
+                self.assertRegex(done.stdout, r" sha256=[0-9a-f]{64} key=x\n$", tool)
 
     @unittest.skipUnless(SSL, "no OpenSSL 3.5 or newer here")
     def test_openssl_commands(self):

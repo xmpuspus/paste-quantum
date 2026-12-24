@@ -150,7 +150,7 @@ Until then, treat it as an extra lock and keep the ones you have.
 
 **Why not let users run minisign?** If they all have minisign 2, do that. It checks the same signatures. Most computers do not have it. An install script then has to skip the check, or ask people to install something first.
 
-**Why not GPG or cosign?** They are good tools, and they do more. Users must install them first. For container images, and for CI jobs that have GitHub's `gh` tool, [other tools fit better](docs/companies.md).
+**Why not GPG or cosign?** They are good tools, and they do more. But macOS and Alpine have neither, and small Linux images often have only a part of GPG. So an install script cannot count on them. For container images, and for CI jobs that have GitHub's `gh` tool, [other tools fit better](docs/companies.md).
 
 **Why not `ssh-keygen`?** It can check signatures too, and macOS has it. If all your users have it, it is a good choice. Small Linux systems often do not, and its usual keys are not post-quantum.
 

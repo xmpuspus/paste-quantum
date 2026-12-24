@@ -54,6 +54,8 @@ if [ $# -ge 2 ]; then
   if [ -f "$file" ]; then given=$(sed -n 2p "$file" | tr -d '\r'); else given=$2; fi
   for key in $given; do
     # A minisign 2 key has 56 letters. It starts with SL, and in this code that is U0w, U0x, U0y or U0z.
+    # The keys of older versions start with RW, and they have 56 letters too.
+    case $key in RW[QRST]*) [ ${#key} != 56 ] || die "An older minisign made this key. Install minisign 2 or newer, and make a new key with it.";; esac
     case $key in *[!A-Za-z0-9+/]*) good=no;; U0[wxyz]*) good=yes;; *) good=no;; esac
     [ $good = yes ] && [ ${#key} = 56 ] ||
       die "That is not a minisign 2 public key. It has 56 letters and starts with U0."  # do not print it, it can be a secret

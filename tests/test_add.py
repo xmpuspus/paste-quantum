@@ -203,6 +203,20 @@ class Add(Folder):
                 self.assertEqual(script.read_bytes(), before)
         self.assertEqual(self.add(self.dir / "no such file", KEY).returncode, 2)
 
+    def test_key_of_an_older_minisign(self):
+        # Three keys that minisign 0.12 made, and the start of a secret key. People get 0.12 from Debian and Ubuntu.
+        script = self.script()
+        for key, text in (
+            ("RWRE7XEmQ8RBhsnrauktHw/shibyRPGBOHC+pQgHFRXeiahhowuI4cES", "An older minisign made this key."),
+            ("RWRvzFe7Zcb3Cmf4FmSvF/da0wKKUWDzqdd+Qr25UYaqsDKgbefZXBv1", "An older minisign made this key."),
+            ("RWTka4fy1E0w8qi5oCp2Y90HJWWQYczfvplKyPM62Ve2bouWL9U9FnGr", "An older minisign made this key."),
+            ("RWRTY0IyAAAA", "not a minisign 2 public key"),
+        ):
+            done = self.add(script, key)
+            self.assertEqual((done.returncode, done.stdout), (2, ""))
+            self.assertIn(text, done.stderr)
+            self.assertNotIn(key, done.stderr)
+
     def test_damaged_check(self):
         # If the download of this project broke off, add.sh must not put half a check into a script.
         copy = self.dir / "copy"

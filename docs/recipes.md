@@ -120,6 +120,32 @@ If somebody swaps the file, the build stops.
 
 GitHub stops a step at the first command that fails, so the job ends at a BAD.
 
+## You want to know when somebody swaps your published files
+
+The check in your install script stops a fake at your users. This job tells you about it. Every hour, it downloads your files like a user does, and it fails if one of them is not yours.
+
+```yaml
+on:
+  schedule:
+    - cron: "17 * * * *"
+jobs:
+  published:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          KEY: THE_PUBLIC_KEY
+          FILES: https://example.com/myapp-1.0.0-linux.tar.gz https://example.com/myapp-1.0.0-mac.tar.gz
+        run: |
+          for url in $FILES; do
+            file=${url##*/}
+            curl -fsSL "$url" -o "$file" && curl -fsSL "$url.minisig2" -o "$file.minisig2"
+            sh check.sh "$KEY" "$file"
+          done
+```
+
+Copy `check.sh` into the repo of this job. If you can, use another account than the one that holds the files, because a thief there can also stop the job. The fake files of OVHcloud were up for an hour and a half, so a daily job is too slow.
+
 ## You want CI to find an old copy of the check
 
 `add.sh --same` compares the check in your script with the one in this project. It ends with 1 if they are different, or if somebody edited your copy.
