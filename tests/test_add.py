@@ -278,6 +278,41 @@ class Add(Folder):
                 done = self.add(self.script(PLAIN + line + "\n"), KEY)
                 self.assertEqual((done.returncode, "Careful" in done.stderr), (0, bool(warns)))
 
+    def test_reminder_to_stop_after_the_check(self):
+        check = 'pq_check "$PQ_OWNER" f f.minisig2 "${u##*/}"'
+        for line, reminds in {
+            check: 1,
+            check.replace(" ", "\t", 1): 1,
+            f"curl -fsSLO $u/f && {check}": 1,
+            f"{check[:20]}\\\n{check[20:]}": 1,
+            f"{check} || echo bad": 1,
+            f"{check} || true": 1,
+            f"{check} &&\n  tar xf f": 1,
+            f"{check} | cat": 1,
+            f"cd . || exit 1; {check}": 1,
+            f"{check} || exit 1": 0,
+            f"{check} ||\n  exit 1": 0,
+            f"{check} \\\n  || exit 1": 0,
+            f"{{ curl -fsSLO $u/f &&\n  {check}; }} || {{ rm -f f; exit 1; }}": 0,
+            f"{{ {check} &&\n  {check}; }} || {{ rm -f f; exit 1; }}": 0,
+            f"# {check}": 0,
+            "my_pq_check a b": 0,
+        }.items():
+            with self.subTest(line):
+                done = self.add(self.script(PLAIN + line + "\n"), KEY)
+                self.assertEqual((done.returncode, "end the check with: || exit 1" in done.stderr), (0, bool(reminds)))
+                self.assertEqual("pq_check" in done.stderr, bool(reminds), "it shows the line")
+
+    def test_the_recipes_do_not_get_the_reminder(self):
+        pages = "".join(page.read_text() for page in (REPO / "README.md", *(REPO / "docs").glob("*.md")))
+        recipes = re.findall(r"^```\w*\n((?:(?!```).*\n)*?.*pq_check (?:.*\n)*?)```", pages, re.MULTILINE)
+        recipes = [recipe for recipe in recipes if "# ----" not in recipe]
+        self.assertGreater(len(recipes), 5)
+        for recipe in recipes:
+            with self.subTest(recipe):
+                done = self.add(self.script(PLAIN + recipe), KEY)
+                self.assertEqual((done.returncode, "Does your script stop" in done.stderr), (0, False))
+
     @unittest.skipUnless(shutil.which("gitleaks"), "gitleaks is not installed")
     def test_secret_scanners_stay_quiet(self):
         self.add(self.script(), KEY)

@@ -1,5 +1,11 @@
 # Changelog
 
+## After 0.2.1
+
+The check itself is the same, so your copies stay valid.
+
+- `add.sh` reminds you if a check in your script does not have an `exit` after it.
+
 ## 0.2.1
 
 Your keys, signatures and pasted copies from 0.2.0 still work. To get the new color, run `add.sh` again. Until then, `add.sh --same` says that your copy is another version.

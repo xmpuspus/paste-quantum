@@ -98,9 +98,14 @@ if ! printf '%s\n' "$code" | grep -q 'pq_check ' || ! printf '%s\n' "$code" | gr
   echo '  { curl -fsSL "$url.minisig2" -o "$file.minisig2" &&'
   echo '    pq_check "$PQ_OWNER" "$file" "$file.minisig2" "${url##*/}"; } || { rm -f "$file"; exit 1; }'
 fi
-# Join lines that end in a backslash, and look for a download that goes straight into another tool.
-if after_block "$script" | grep -v '^ *#' | sed -e ':a' -e '/\\$/N; s/\\\n//; ta' |
-  grep -E '(curl|wget) .*(\||&&)(.*[ |])?(tar|sh|bash|unzip|gunzip|zstd)( |$)' >&2; then
+joined() { after_block "$script" | grep -v '^ *#' | sed -e ':a' -e '/\\$/N; s/\\\n//; ta'; }  # a line can end in a backslash
+# People can forget the exit after the check. This is only a reminder: we do not try to understand the whole script.
+if joined | awk '{ printf "%s%s", $0, (/(&&|[|][|])[ \t]*$/ ? " " : "\n") }' |
+  grep -E '(^|[^A-Za-z0-9_])pq_check[[:space:]]' | grep -vE 'pq_check[[:space:]].*[|][|].*exit' >&2; then
+  echo "Does your script stop there after a BAD or a STOP? If not, end the check with: || exit 1" >&2
+fi
+# Look for a download that goes straight into another tool.
+if joined | grep -E '(curl|wget) .*(\||&&)(.*[ |])?(tar|sh|bash|unzip|gunzip|zstd)( |$)' >&2; then
   echo "Careful: your script opens a download at once in the lines above." >&2
   echo "Save it to a file first, check that file, and then open it." >&2
 fi
