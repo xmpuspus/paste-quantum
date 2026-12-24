@@ -156,9 +156,11 @@ Until then, treat it as an extra lock and keep the ones you have.
 
 **Does this make my app safe from quantum computers?** No. It guards one thing: the file that your install script downloads. The script itself still arrives over HTTPS, which uses older signatures. One day, a large quantum computer could fake the script and remove the check.
 
+**What about my connections?** Somebody can record them today and open them later. The sister project [peek-quantum](https://github.com/xmpuspus/peek-quantum) finds the ones at risk.
+
 **Do I need to worry about quantum computers today?** Not for this. As far as the public knows, they are still too small to break today's signatures. This check is useful now because it runs with the basic tools of the computer. It is also designed for the day when quantum computers are bigger.
 
-**What if I lose my key, or somebody steals it?** Make a new key. Then run `add.sh` again with the new public key. After a theft, do it the same day. [Here are all the steps](docs/companies.md#you-can-change-a-key-without-breaking-installs).
+**What if I lose my key, or somebody steals it?** Make a new key, and sign your current releases again with it. Then run `add.sh` again with the new public key. After a theft, do it the same day. [Here are all the steps](docs/companies.md#you-can-change-a-key-without-breaking-installs).
 
 **How do I update the check later?** Get the new version of this project. Then run `sh paste-quantum/add.sh path/to/your/install.sh`. It replaces the old lines and keeps your key. Version 0.1.0 used another kind of key, so from there, [follow the changelog](CHANGELOG.md).
 
