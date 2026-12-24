@@ -6,6 +6,7 @@ You do not have to change anything. Your keys, signatures and pasted copies from
 
 - A new recipe checks your published files every hour, and tells you when somebody swaps one.
 - `add.sh` now tells you when an older minisign made your key.
+- A new page shows [what could have helped in 20 real attacks](docs/attacks.md). Often, that is not a signature.
 - STOP was hard to read on a white window, so it has another color.
 - The log line for audits had an empty checksum on small Linux systems. It works there now.
 
