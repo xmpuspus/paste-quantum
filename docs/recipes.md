@@ -131,12 +131,14 @@ on:
 jobs:
   published:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - env:
           KEY: THE_PUBLIC_KEY
           FILES: https://example.com/myapp-1.0.0-linux.tar.gz https://example.com/myapp-1.0.0-mac.tar.gz
         run: |
+          [ "$FILES" ]
           for url in $FILES; do
             file=$(mktemp -d)/${url##*/}
             curl -fsSL "$url" -o "$file"
@@ -145,7 +147,7 @@ jobs:
           done
 ```
 
-Copy `check.sh` into the repo of this job.
+Copy `check.sh` into the repo of this job, and let GitHub send you an email about failed runs. Each address must end in the file name.
 
 - Use another account than the one that holds the files. A thief there can also stop the job.
 - The fake files of OVHcloud were up for an hour and a half, so a daily job is too slow.

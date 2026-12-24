@@ -1,6 +1,7 @@
 """What check.sh must say about honest, changed and odd input. From the repo root: python3 -m unittest"""
 
 import os
+import select
 import shutil
 import subprocess
 import time
@@ -43,7 +44,7 @@ class TheFile(Case):
             env = {name: value for name, value in os.environ.items() if name != "NO_COLOR"}
             ours, theirs = os.openpty()
             subprocess.run(["sh", CHECK, KEY, file], cwd=self.dir, stderr=theirs, env={**env, **more}, check=False)
-            shown = os.read(ours, 1000)
+            shown = os.read(ours, 1000) if select.select([ours], [], [], 5)[0] else b""
             os.close(theirs)
             os.close(ours)
             return shown.split(b":")[0]

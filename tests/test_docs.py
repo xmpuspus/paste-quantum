@@ -201,6 +201,7 @@ class Docs(unittest.TestCase):
             (self.web / name).write_text("hello")
         self.owner(f"minisign -Sm {' '.join(names)}")
         text = commands("recipes.md", "You want to know when somebody swaps your published files", "yaml")[0]
+        self.assertRegex(text, r'cron: "\d+ \* \* \* \*"\n', "every hour")
         files = re.search(r"FILES: (.*)", text)[1].replace("https://example.com", self.env["WEB"])
         self.assertEqual([f.rpartition("/")[2] for f in files.split()], list(names))
         env = {**self.env, "KEY": self.key, "FILES": files}
@@ -218,6 +219,8 @@ class Docs(unittest.TestCase):
             done = job(f"fake {n}")
             self.assertEqual((done.returncode, done.stderr.count("BAD")), (1, 1), done.stderr)
             (self.web / name).write_text("hello")
+        env["FILES"] = ""
+        self.assertNotEqual(job("an empty list").returncode, 0)
         # The same name in two folders. The second one is gone, and the job must not look at the first one again.
         (self.web / "mirror").mkdir()
         env["FILES"] = " ".join(f"{self.env['WEB']}{folder}/{names[0]}" for folder in ("", "/mirror"))

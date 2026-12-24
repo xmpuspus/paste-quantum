@@ -211,6 +211,7 @@ class Add(Folder):
             ("RWRvzFe7Zcb3Cmf4FmSvF/da0wKKUWDzqdd+Qr25UYaqsDKgbefZXBv1", "An older minisign made this key."),
             ("RWTka4fy1E0w8qi5oCp2Y90HJWWQYczfvplKyPM62Ve2bouWL9U9FnGr", "An older minisign made this key."),
             ("RWRTY0IyAAAA", "not a minisign 2 public key"),
+            ("RWR!" + "0" * 52, "not a minisign 2 public key"),
         ):
             done = self.add(script, key)
             self.assertEqual((done.returncode, done.stdout), (2, ""))
