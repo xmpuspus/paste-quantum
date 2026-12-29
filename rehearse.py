@@ -1,0 +1,190 @@
+"""Exercise a trusted sh installer in a disposable CI job. This is not a sandbox."""
+
+import argparse
+import functools
+import hashlib
+import os
+import re
+import subprocess
+import tempfile
+import threading
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+
+class Downloads(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def prepare(args, root):
+    script = root / "install.sh"
+    signer = os.getenv("MINISIGN", "minisign")
+    key = root / "test.key"
+    public = root / "test.pub"
+    subprocess.run(
+        [signer, "-G", "-W", "-s", key, "-p", public],
+        check=True,
+        stdout=subprocess.DEVNULL,
+    )
+    owner = public.read_text().splitlines()[1]
+    source = args.installer.read_bytes()
+    content, count = re.subn(
+        rb"""^PQ_OWNER=(?:"[A-Za-z0-9+/ ]+"|'[A-Za-z0-9+/ ]+'|[A-Za-z0-9+/]+)"""
+        rb"[ \t]*(?:#.*)?$",
+        f'PQ_OWNER="{owner}"'.encode(),
+        source,
+        flags=re.MULTILINE,
+    )
+    if count != 1 or len(re.findall(rb"^PQ_OWNER=", source, re.MULTILINE)) != 1:
+        raise SystemExit("FAIL: expected one PQ_OWNER line in the installer.")
+    script.write_bytes(content)
+    data = args.file.read_bytes()
+    name = args.file.name
+    files = {name: data}
+    if args.list:
+        files[args.list] = f"{hashlib.sha256(data).hexdigest()}  {name}\n".encode()
+    signed = args.list or name
+    fixture = root / "fixture"
+    fixture.write_bytes(files[signed])
+    signatures = []
+    expected_name = args.signed_name or signed
+    for label in [expected_name, "old/" + expected_name]:
+        dest = root / "signature"
+        subprocess.run(
+            [
+                signer,
+                "-S",
+                "-W",
+                "-s",
+                key,
+                "-m",
+                fixture,
+                "-t",
+                "file:" + label,
+                "-x",
+                dest,
+            ],
+            check=True,
+        )
+        signatures.append(dest.read_bytes())
+    key.unlink()
+    sig = signed + ".minisig2"
+    valid = {**files, sig: signatures[0]}
+    return [
+        ("signed release", valid),
+        ("changed download", {**valid, name: data + b"changed"}),
+        ("missing signature", files),
+        ("different signed name", {**files, sig: signatures[1]}),
+    ]
+
+
+def exercise(args, root, url, cases):
+    expected = (args.expected or args.file).read_bytes()
+    for number, (label, files) in enumerate(cases * 2):
+        upgrade = number < len(cases)
+        valid = number % len(cases) == 0
+        label += " (upgrade)" if upgrade else " (new install)"
+        web = root / "web"
+        for item in web.iterdir():
+            item.unlink()
+        for name, content in files.items():
+            (web / name).write_bytes(content)
+        home = root / str(number)
+        folder = home / "bin"
+        home.mkdir()
+        output = folder / args.output
+        previous = b"#!/bin/sh\necho 0.0.0\n"
+        if upgrade:
+            folder.mkdir()
+            output.write_bytes(previous)
+            output.chmod(0o755)
+        env = {
+            "PATH": os.environ["PATH"],
+            "HOME": str(home),
+            args.url_var: url,
+            args.bin_var: str(folder),
+        }
+        run = subprocess.run(
+            ["sh", root / "install.sh"],
+            check=False,
+            cwd=home,
+            env=env,
+            timeout=60,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+        )
+        if valid or upgrade:
+            wanted = expected if valid else previous
+            if (
+                output.is_symlink()
+                or not output.is_file()
+                or output.read_bytes() != wanted
+            ):
+                problem = (
+                    "wrong installed bytes" if valid else "changed the previous file"
+                )
+                raise SystemExit(f"FAIL: {label} {problem}.")
+            if not os.access(output, os.X_OK):
+                what = "installed" if valid else "previous"
+                raise SystemExit(f"FAIL: {label} {what} command is not executable.")
+        elif output.exists() or output.is_symlink():
+            raise SystemExit(f"FAIL: {label} left a file behind.")
+        if valid != (run.returncode == 0) or not 0 <= run.returncode < 126:
+            raise SystemExit(f"FAIL: {label} returned {run.returncode}.")
+        print(f"PASS  {label}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("installer", type=Path)
+    parser.add_argument(
+        "file", type=Path, help="local release fixture with the exact download name"
+    )
+    parser.add_argument("url_var", help="variable for the base URL")
+    parser.add_argument("bin_var", help="variable for the install directory")
+    parser.add_argument("output", help="installed file name")
+    parser.add_argument("--list", help="signed checksum list name")
+    parser.add_argument("--signed-name", help="exact name in the signed comment")
+    parser.add_argument(
+        "--expected",
+        type=Path,
+        help="expected installed file if the download is an archive",
+    )
+    args = parser.parse_args()
+    if args.signed_name is not None and not re.fullmatch(
+        r"[^\x00-\x1f]+", args.signed_name
+    ):
+        parser.error("give a nonempty signed name without control characters")
+    if not args.file.is_file() or re.search(r"[\x00-\x1f]", args.file.name):
+        parser.error("give a release file without control characters in its name")
+    for name in [args.output] + (
+        [args.file.name, args.list] if args.list is not None else []
+    ):
+        if not re.fullmatch(r"[A-Za-z0-9_+][A-Za-z0-9_.+-]*", name):
+            parser.error("use simple file names")
+    if args.list and args.file.name in (args.list, args.list + ".minisig2"):
+        parser.error("give distinct names for the list, its signature and the download")
+    if args.url_var == args.bin_var or any(
+        v in ("PATH", "HOME") or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", v)
+        for v in [args.url_var, args.bin_var]
+    ):
+        parser.error("give two different installer variables")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        cases = prepare(args, root)
+        web = root / "web"
+        web.mkdir()
+        handler = functools.partial(Downloads, directory=str(web))
+        with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                exercise(args, root, f"http://127.0.0.1:{server.server_port}", cases)
+            finally:
+                server.shutdown()
+                worker.join()
+
+
+if __name__ == "__main__":
+    main()

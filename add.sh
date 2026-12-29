@@ -1,6 +1,7 @@
 #!/bin/sh
 # paste-quantum, the owner's side: put the check into your install script, and keep it up to date.
 #
+#   sh add.sh --sums install.sh KEY      include the signed checksum list helper
 #   sh add.sh install.sh minisign2.pub    add the check and your public key
 #   sh add.sh install.sh                  replace an old copy of the check, and keep the key
 #   sh add.sh --same install.sh           is the copy in this script the same as here? (exit 0 or 1)
@@ -15,10 +16,11 @@ after_block() { sed '1,/^# ---- end of paste-quantum/d' "$1"; }
 whole() { case $(block "$1" 2>/dev/null | sed -n '1p;$p') in '# ---- paste-q'*'# ---- end of paste-q'*) return 0;; esac; return 1; }
 version() { sed -n 's/^# ---- paste-quantum \([0-9.]*\).*/\1/p' "$1"; }
 
-same=
+same='' sums=
+if [ "${1:-}" = --sums ]; then sums=yes; shift; fi
 if [ "${1:-}" = --same ]; then same=yes; shift; fi
-[ $# -gt 0 ] || [ -n "$same" ] || set -- --help
-case ${1:-} in -h|--help) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 0;; '') die "Say which script, for example install.sh.";; -*) die "There is no option $1.";; esac
+[ $# -gt 0 ] || [ -n "$same$sums" ] || set -- --help
+case ${1:-} in -h|--help) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 0;; '') die "Say which script, for example install.sh.";; -*) die "There is no option $1.";; esac
 [ $# -le "$([ -n "$same" ] && echo 1 || echo 2)" ] || die "There are too many words. Put two keys into one pair of quotes: \"KEY1 KEY2\""
 script=$1
 [ -f "$script" ] || die "There is no file $script."
@@ -28,9 +30,28 @@ ends=$(grep -c '^# ---- end of paste-quantum' "$script" || true)
 [ "$starts$ends" = 00 ] || { [ "$starts$ends" = 11 ] && whole "$script"; } ||
   die "The marker lines of the check in $script are damaged. Remove the old check by hand first."
 
+markers() { awk '/^# ---- signed list ----$/ {a=1; printf "A"} /^# ---- end signed list ----$/ {printf "B"} /^pq_sums\(\)/ && !a {printf "X"}'; }
+found=$(block "$script" | markers) || die "Could not read signed list markers. Your script is unchanged."
+case $found in
+  AB) sums=yes;;
+  '') ;;
+  *) die "The signed list markers are damaged. Your script is unchanged.";;
+esac
+if [ -n "$sums" ]; then
+  [ "$(markers <"$here/sums.sh")" = AB ] || die "Get sums.sh next to add.sh first."
+  sed -n '/^# ---- signed list ----$/,/^# ---- end signed list ----$/p' "$here/sums.sh" |
+    grep -q '^pq_sums() (' || die "The helper is missing from sums.sh. Your script is unchanged."
+fi
+current() {
+  if [ -z "$sums" ]; then block "$here/check.sh"; return; fi
+  block "$here/check.sh" | sed '$d'
+  sed -n '/^# ---- signed list ----$/,/^# ---- end signed list ----$/p' "$here/sums.sh"
+  block "$here/check.sh" | tail -n 1
+}
+
 if [ -n "$same" ]; then
   [ "$starts" = 1 ] || { echo "$script does not have the check."; exit 1; }
-  if [ "$(block "$script")" = "$(block "$here/check.sh")" ]; then
+  if [ "$(block "$script")" = "$(current)" ]; then
     echo "$script has version $(version "$script"), the same as here."; exit 0
   fi
   echo "$script has another copy of the check: version $(version "$script") there, version $(version "$here/check.sh") here."
@@ -85,14 +106,17 @@ fi
 made=$(mktemp "$script.XXXXXX") || die "Could not write next to $script. Your script is unchanged."
 trap 'rm -f "$made"' EXIT
 cp -p "$script" "$made"
-{ top; block "$here/check.sh"; rest; } >"$made" &&
-  [ "$(cat "$made")" = "$(top; block "$here/check.sh"; rest)" ] || die "Could not write the new script. Your script is unchanged."
+{ top; current; rest; } >"$made" &&
+  [ "$(cat "$made")" = "$(top; current; rest)" ] || die "Could not write the new script. Your script is unchanged."
 mv -f "$made" "$script"
 
 if [ "$starts" = 1 ]; then echo "$script now has version $(version "$script") of the check."; else echo "Added the check to $script."; fi
 [ -z "$keys" ] || echo "It trusts this public key: $keys"
 code=$(after_block "$script" | grep -v '^ *#' || true)
-if ! printf '%s\n' "$code" | grep -q 'pq_check ' || ! printf '%s\n' "$code" | grep -qE '(curl|wget) .*minisig2'; then
+if [ "$sums" ]; then
+  echo 'After downloading the file, the list and its .minisig2 file, call:'
+  echo '  pq_sums "$PQ_OWNER" "$folder/$list" "$list" "$folder/$name" || exit 1'
+elif ! printf '%s\n' "$code" | grep -q 'pq_check ' || ! printf '%s\n' "$code" | grep -qE '(curl|wget) .*minisig2'; then
   if printf '%s\n' "$code" | grep -q '\.sig"'; then echo "In place of your two lines with .sig, your script needs these two lines:"
   else echo "Your script needs these two lines after the download, before anything opens the file:"; fi
   echo '  { curl -fsSL "$url.minisig2" -o "$file.minisig2" &&'
@@ -101,7 +125,7 @@ fi
 joined() { after_block "$script" | grep -v '^ *#' | sed -e ':a' -e '/\\$/N; s/\\\n//; ta'; }  # a line can end in a backslash
 # People can forget the exit after the check. This is only a reminder: we do not try to understand the whole script.
 if joined | awk '{ printf "%s%s", $0, (/(&&|[|][|])[ \t]*$/ ? " " : "\n") }' |
-  grep -E '(^|[^A-Za-z0-9_])pq_check[[:space:]]' | grep -vE 'pq_check[[:space:]].*[|][|].*exit' >&2; then
+  grep -E '(^|[^A-Za-z0-9_])(pq_check|pq_sums)[[:space:]]' | grep -vE '(pq_check|pq_sums)[[:space:]].*[|][|].*exit' >&2; then
   echo "Does your script stop there after a BAD or a STOP? If not, end the check with: || exit 1" >&2
 fi
 # Look for a download that goes straight into another tool.

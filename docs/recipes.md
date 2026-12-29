@@ -57,6 +57,8 @@ This helps only if you write the version into the script. If the script looks up
 
 ## You release many files
 
+[The signed list helper](release.md) adds a check to a script and checks a whole draft. The manual recipe follows.
+
 Sign one list of checksums, and not each file. You upload one signature for each release, and each user downloads a small list.
 
 ```sh

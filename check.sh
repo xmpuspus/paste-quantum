@@ -7,7 +7,7 @@
 # It says GOOD (exit 0), BAD (exit 1), or STOP when it could not check (exit 2). MIT License.
 # To use it in your own install script, run add.sh, or paste the part between the two marker lines.
 
-# ---- paste-quantum 0.2.1 ---- https://github.com/xmpuspus/paste-quantum
+# ---- paste-quantum 0.3.0 ---- https://github.com/xmpuspus/paste-quantum
 # shellcheck disable=SC2015,SC2016,SC2059
 pq_check() (
   say() { if [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then printf '\033[1;%sm%s\033[0m: %s\n' "$@"; else shift; printf '%s: %s\n' "$@"; fi >&2; }
