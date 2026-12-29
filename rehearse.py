@@ -46,7 +46,8 @@ def prepare(args, root):
     fixture = root / "fixture"
     fixture.write_bytes(files[signed])
     signatures = []
-    for label in [signed, "old/" + signed]:
+    expected_name = args.signed_name or signed
+    for label in [expected_name, "old/" + expected_name]:
         dest = root / "signature"
         subprocess.run(
             [
@@ -89,10 +90,11 @@ def exercise(args, root, url, cases):
             (web / name).write_bytes(content)
         home = root / str(number)
         folder = home / "bin"
-        folder.mkdir(parents=True)
+        home.mkdir()
         output = folder / args.output
         previous = b"previous working version\n"
         if upgrade:
+            folder.mkdir()
             output.write_bytes(previous)
             output.chmod(0o755)
         env = {
@@ -121,6 +123,9 @@ def exercise(args, root, url, cases):
                     "wrong installed bytes" if valid else "changed the previous file"
                 )
                 raise SystemExit(f"FAIL: {label} {problem}.")
+            if not os.access(output, os.X_OK):
+                what = "installed" if valid else "previous"
+                raise SystemExit(f"FAIL: {label} {what} command is not executable.")
         elif output.exists() or output.is_symlink():
             raise SystemExit(f"FAIL: {label} left a file behind.")
         if valid != (run.returncode == 0) or run.returncode < 0:
@@ -138,13 +143,22 @@ def main():
     parser.add_argument("bin_var", help="variable for the install directory")
     parser.add_argument("output", help="installed file name")
     parser.add_argument("--list", help="signed checksum list name")
+    parser.add_argument("--signed-name", help="exact name in the signed comment")
     parser.add_argument(
         "--expected",
         type=Path,
         help="expected installed file if the download is an archive",
     )
     args = parser.parse_args()
-    for name in [args.output, args.file.name, args.list or "list"]:
+    if args.signed_name is not None and not re.fullmatch(
+        r"[^\x00-\x1f]+", args.signed_name
+    ):
+        parser.error("give a nonempty signed name without control characters")
+    if not args.file.is_file() or re.search(r"[\x00-\x1f]", args.file.name):
+        parser.error("give a release file without control characters in its name")
+    for name in [args.output] + (
+        [args.file.name, args.list] if args.list is not None else []
+    ):
         if not re.fullmatch(r"[A-Za-z0-9_+][A-Za-z0-9_.+-]*", name):
             parser.error("use simple file names")
     if args.list and args.file.name in (args.list, args.list + ".minisig2"):

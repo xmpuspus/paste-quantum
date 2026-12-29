@@ -28,6 +28,8 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -qy --no-install-recommends ksh93u+m mksh zsh gawk mawk original-awk
       - name: Get minisign, and check it with check.sh
         run: |
+          sh tests/get-minisign.sh "$RUNNER_TEMP/demo" --verify-only
+          test ! -e "$RUNNER_TEMP/demo/minisign"
           tool=$(sh tests/get-minisign.sh "$RUNNER_TEMP/minisign")
           echo "MINISIGN=$tool" >>"$GITHUB_ENV"
       - run: python3 -m unittest -v

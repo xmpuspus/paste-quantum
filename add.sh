@@ -30,8 +30,9 @@ ends=$(grep -c '^# ---- end of paste-quantum' "$script" || true)
 [ "$starts$ends" = 00 ] || { [ "$starts$ends" = 11 ] && whole "$script"; } ||
   die "The marker lines of the check in $script are damaged. Remove the old check by hand first."
 
-markers() { awk '/^# ---- signed list ----$/ {printf "A"} /^# ---- end signed list ----$/ {printf "B"}'; }
-case $(block "$script" | markers) in
+markers() { awk '/^# ---- signed list ----$/ {a=1; printf "A"} /^# ---- end signed list ----$/ {printf "B"} /^pq_sums\(\)/ && !a {printf "X"}'; }
+found=$(block "$script" | markers) || die "Could not read signed list markers. Your script is unchanged."
+case $found in
   AB) sums=yes;;
   '') ;;
   *) die "The signed list markers are damaged. Your script is unchanged.";;

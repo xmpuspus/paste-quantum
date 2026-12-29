@@ -25,7 +25,8 @@ class Release(unittest.TestCase):
         self.entry = hashlib.sha256(b"hello").hexdigest() + "  app\n"
 
     def call(self, *args, code=0):
-        done = subprocess.run(args, cwd=self.root, check=False, capture_output=True, text=True, timeout=90)
+        env = dict(os.environ, MINISIGN=MINISIGN)
+        done = subprocess.run(args, cwd=self.root, env=env, check=False, capture_output=True, text=True, timeout=90)
         self.assertEqual(done.returncode, code, done.stderr + done.stdout)
         return done
 
@@ -36,6 +37,8 @@ class Release(unittest.TestCase):
     def test_draft(self):
         check = ["sh", REPO / "sums.sh", self.key, "SHA256SUMS-1"]
         self.sign(self.entry)
+        self.call(*check, "SHA256SUMS-1", "app")
+        self.sign(self.entry.replace("  app\n", " *app\r\n"))
         self.call(*check, "SHA256SUMS-1", "app")
         self.call(*check, "SHA256SUMS-2", "app", code=1)
         self.sign(self.entry + self.entry.replace("app", "missing"))
@@ -55,12 +58,19 @@ class Release(unittest.TestCase):
         script = self.root / "install.sh"
         script.write_text('pq_sums "$PQ_OWNER" SHA256SUMS-1 SHA256SUMS-1 app || exit 1\n')
         add = ["sh", REPO / "add.sh"]
-        self.call(*add, "--sums", script, self.key)
+        self.assertIn("--sums", self.call(*add, "--help").stdout)
+        self.assertIn('pq_sums "$PQ_OWNER"', self.call(*add, "--sums", script, self.key).stdout)
         self.call(*add, script)
         self.call(*add, "--same", script)
         self.call("sh", script)
         self.call(*add, "--sums", code=2)
         original = script.read_text()
+        script.write_text(original.replace("app || exit 1", "app"))
+        self.assertIn("Does your script stop", self.call(*add, script).stderr)
+        damaged = original.replace("# ---- signed list ----", "").replace("# ---- end signed list ----", "")
+        script.write_text(damaged)
+        self.call(*add, script, code=2)
+        self.assertEqual(script.read_text(), damaged)
         for part in ("# ---- signed list ----", "# ---- end signed list ----"):
             damaged = original.replace(part, "# missing")
             script.write_text(damaged)
@@ -103,6 +113,18 @@ class Release(unittest.TestCase):
         ]
         self.assertEqual(self.call(*command).stdout.count("PASS"), 8)
         self.assertEqual(script.read_bytes(), before)
+        for bad, reason in [
+            ('[ -d "$bin" ] || exit 1', "new install"),
+            ('[ ! -f "$bin/tinycat" ] || chmod -x "$bin/tinycat"', "previous"),
+            ('mkdir -p "$bin"; touch "$bin/tinycat"', "left a file"),
+        ]:
+            script.write_text(before.decode().replace('echo "Downloading $name"', bad))
+            self.assertIn(reason, self.call(*command, code=1).stderr)
+        script.write_text(before.decode().replace('chmod +x "$file"', ":"))
+        self.assertIn("executable", self.call(*command, code=1).stderr)
+        script.write_text(before.decode().replace('"${url##*/}"', '"v1/${url##*/}"'))
+        self.call(*command, "--signed-name", "v1/tinycat-1.0.0")
+        script.write_bytes(before)
         script.write_text(script.read_text().replace('echo "Downloading $name"', 'rm -f "$bin/tinycat"'))
         self.assertIn("previous", self.call(*command, code=1).stderr)
         script.write_text(before.decode().replace('echo "Downloading $name"', '[ ! -f "$bin/tinycat" ] || exit 1'))
