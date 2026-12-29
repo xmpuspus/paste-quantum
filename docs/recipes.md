@@ -1,10 +1,10 @@
 # Recipes for scripts, releases, Dockerfiles and CI
 
-Each recipe starts from the [three steps in the README](../README.md#you-add-it-in-three-steps). Use your own names for `$url`, `$file` and the rest.
+Start with the [installer setup in the README](../README.md#add-signature-checks-to-an-installer). Adapt `$url`, `$file` and the other variables to your script.
 
 ## Your script pipes the download into tar
 
-`curl "$url" | tar -xz` opens the file before anybody can check it. Save it first, check it, and then open it.
+`curl "$url" | tar -xz` starts extracting before the download can pass a signature check. Save the archive, check its signature, then extract it.
 
 ```sh
 file=$(mktemp)
@@ -14,11 +14,11 @@ curl -fsSL "$url" -o "$file"
 tar -xzf "$file" -C "$folder"
 ```
 
-If your script removes an old version, do that after the check. Then a BAD leaves the old version in place.
+If your script removes an old version, wait for the signature check to pass. A BAD result then leaves the old version in place.
 
 ## Your script uses wget
 
-The check is the same. Only the way to get the signature changes.
+Use the same check and fetch the signature with `wget`.
 
 ```sh
 wget -qO "$file" "$url"
@@ -30,7 +30,7 @@ If your script tries `curl` first and then `wget`, do the same for the signature
 
 ## Your address does not end in the file name
 
-Some addresses end in `?download=1` or have `%20` in the name. Then `${url##*/}` is not the name that you signed. Write the name yourself.
+If a URL ends in `?download=1` or encodes a space as `%20`, `${url##*/}` may differ from the signed name. Pass the expected name explicitly.
 
 ```sh
 name=myapp-1.0.0-linux.tar.gz
@@ -41,32 +41,32 @@ curl -fsSL "$site/$name?download=1" -o "$file"
 
 ## Your file names do not show the version
 
-Perhaps each release has a file with the name `myapp-linux`. Then somebody can offer last year's file as the new one, and the check says GOOD. To stop that, sign the version as if it were a folder. Sign one file at a time, because this comment holds the name of one file:
+If every version uses `myapp-linux`, the checker can accept an old file with a valid signature. Include the expected version as a directory prefix in the signed name. Sign one file at a time because each signed comment has one file name.
 
 ```sh
 minisign -Sm myapp-linux -t "file:v1.0.0/myapp-linux"
 ```
 
-In your script, use the same words as the name:
+Pass that same versioned name to the checker.
 
 ```sh
 pq_check "$PQ_OWNER" "$file" "$file.minisig2" "$version/myapp-linux" || { rm -f "$file"; exit 1; }
 ```
 
-This helps only if you write the version into the script. If the script looks up "the latest version", a thief can answer with an old one.
+Pin the expected version in the installer. If it asks the download server for the latest version, the server can return an older one.
 
 ## You release many files
 
-[The signed list helper](release.md) adds a check to a script and checks a whole draft. The manual recipe follows.
+Use [the signed list helper](release.md) to add the check to an installer and check a complete draft. The commands below show how to check the list manually.
 
-Sign one list of checksums, and not each file. You upload one signature for each release, and each user downloads a small list.
+Sign a checksum list for the whole release. Publish one signature per release so each user downloads a small list.
 
 ```sh
 shasum -a 256 myapp-1.0.0-* > SHA256SUMS-1.0.0
 minisign -Sm SHA256SUMS-1.0.0
 ```
 
-Your script checks the list, and then it looks for the file in the list:
+Check the list signature before looking up the file.
 
 ```sh
 list=SHA256SUMS-1.0.0
@@ -79,11 +79,11 @@ want=$(awk -v name="$name" 'substr($0, 67) == name { print $1 }' "$folder/$list"
 [ -n "$want" ] && [ "${got%% *}" = "$want" ] || { echo "BAD: $name is not the file in the signed list." >&2; rm -f "$folder/$name"; exit 1; }
 ```
 
-Put the version in the name of the list. Put all of this where `exit 1` ends the whole script, and not inside `( )`, `$( )` or a pipe.
+Include the version in the list name. Run this block where `exit 1` ends the installer. Keep it outside subshells, command substitutions and pipelines.
 
 ## You release with GoReleaser
 
-GoReleaser makes the list of checksums already. This part of `.goreleaser.yaml` signs it:
+GoReleaser already builds the checksum list. Set it up to sign the list in `.goreleaser.yaml`.
 
 ```yaml
 signs:
@@ -100,7 +100,7 @@ Run this on your own computer if you can. If it runs in CI, the secret key is th
 
 ## You check somebody else's download in a Dockerfile
 
-Copy `check.sh` into your repo and put the owner's public key into your Dockerfile. Take the key from a place that you trust, and not from the same release page.
+Copy `check.sh` into your repo and pin the owner's public key in your Dockerfile. Get the key from a trusted source independent of the release page.
 
 ```dockerfile
 FROM alpine
@@ -124,7 +124,7 @@ GitHub stops a step at the first command that fails, so the job ends at a BAD.
 
 ## You want to know when somebody swaps your published files
 
-The check in your install script stops a fake at your users. This job tells you about it. Every hour, it downloads your files like a user does, and it fails if one of them is not yours.
+This job downloads the published files once an hour and fails if a signature check fails.
 
 ```yaml
 on:
@@ -152,7 +152,7 @@ jobs:
 
 Copy `check.sh` into the repo of this job. Each address must end in the file name. Two different files must not have the same name, because the job could take one for the other.
 
-If the names of your files do not show the version, a thief can put an old file there, and the job passes. So [sign the version too](#your-file-names-do-not-show-the-version), and use this line for the check:
+If the file names omit the version, an older signed file can pass. [Include the version in the signed name](#your-file-names-do-not-show-the-version) and use the following check.
 
 ```sh
 sh check.sh "$KEY" "$file" "$file.minisig2" "v1.0.0/${url##*/}"
@@ -160,10 +160,10 @@ sh check.sh "$KEY" "$file" "$file.minisig2" "v1.0.0/${url##*/}"
 
 - GitHub tells only the person who last changed the `cron` line, or who last turned the job on again.
 - That person must switch on [emails about failed runs](https://docs.github.com/en/subscriptions-and-notifications/how-tos/managing-github-actions-notifications).
-- Use another account than the one that holds the files. A thief there can also stop the job.
+- Run the check under a separate account. Someone who controls the account that hosts the files could stop a job that uses that account.
 - The fake files of OVHcloud were up for an hour and a half, so a daily job is too slow.
 - In a public repo, GitHub turns the job off after 60 days without a change. Use a private repo, or turn it on again.
-- A thief who controls the server can show the real file to this job only. So a pass does not prove that all users get it.
+- Someone who controls the server can send the valid file only to the check. A pass covers what the job received.
 
 ## You want CI to find an old copy of the check
 
@@ -177,7 +177,7 @@ To update, run `sh paste-quantum/add.sh install.sh`. It keeps your key and the r
 
 ## Your container has a read-only disk
 
-The check needs one small temporary folder, about 140 KB. If `/tmp` is read-only, you get STOP. On Linux, put the folder in memory:
+The check needs about 140 KB in a temporary directory. A read-only `/tmp` causes STOP. On Linux, mount the directory in memory.
 
 ```sh
 TMPDIR=/dev/shm sh check.sh "THE_PUBLIC_KEY" tool-1.4.0

@@ -1,19 +1,19 @@
-# What could have helped in 20 real attacks
+# Controls that could reduce harm in 20 reported attacks
 
-| Simple thing | Helps | Maybe |
+| Control | Helps | Maybe |
 |---|---|---|
-| A signature on a file, which shows who made it | 5 | 3 |
+| A file signature checked against a trusted public key | 5 | 3 |
 | A password manager, a second step at login, or updates | 4 | 0 |
 | A separate copy of the data, to restore it | 3 | 0 |
 | A call to a number that you already had | 3 | 0 |
 | A signed list of files | 0 | 1 |
 | A check of a connection | 0 | 0 |
 
-These are our judgments from public reports. They do not show that the victims would have used these tools.
+We assessed these controls using public reports. The reports do not show whether the victims would have used them.
 
-One attack can count in more than one line. In 7 of the 20 cases, we cannot show that one of these six things helps.
+An attack can count in more than one row. The reports gave us no evidence that any of the six controls would help in 7 of the 20 cases.
 
-## How each attack began, and what could have helped
+## The reported causes and applicable controls
 
 | Nr | Attack and date | How it began | What could have helped |
 |---|---|---|---|
@@ -42,4 +42,4 @@ One attack can count in more than one line. In 7 of the 20 cases, we cannot show
 
 We picked 20 attacks from 2024 to 2026 from public reports. We left out thefts from crypto exchanges, and [a larger fraud with a false boss](https://en.ilsole24ore.com/art/the-former-head-of-fideuram-was-scammed-via-whatsapp-and-36-million-have-gone-missing-AJXuauOB) that a signature would not have shown. Our search can miss a bigger case.
 
-Did we get a fact wrong? [Open an issue](https://github.com/xmpuspus/paste-quantum/issues) with a source.
+If a detail is wrong, [open an issue](https://github.com/xmpuspus/paste-quantum/issues) with a source.

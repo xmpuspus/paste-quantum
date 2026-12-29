@@ -1,10 +1,10 @@
-# The tests try to fool the check
+# Signature verification tests
 
-`check.sh` answers one question: did the owner of this key sign this file? The tests give it honest files, changed files and odd input, and look at the answer. It must never say GOOD to a file that the owner did not sign.
+The tests check that `check.sh` accepts signed downloads and refuses changed files and malformed input. GOOD needs a signature from the expected key.
 
-## Run them
+## Run the tests
 
-From the main folder of the repo:
+Run the full suite from the root of the repo.
 
 ```
 python3 -m unittest
@@ -12,24 +12,24 @@ python3 -m unittest
 
 You need Python 3.9 or newer and nothing else. The full set can take over 20 minutes on macOS. Each one works in its own temporary folder and removes it at the end.
 
-On a small system without Python, run the short version:
+If Python is unavailable, run the short suite.
 
 ```
 sh tests/small.sh
 ```
 
-## What each file proves
+## Coverage by test file
 
-| File | What it proves |
+| File | Coverage |
 |---|---|
 | `test_release.py` | Check a release list and test a plain install and a tar archive with a temporary signing key. |
-| `test_check.py` | Changed files, changed signatures, wrong keys and old releases with a new name all get BAD. If something is missing or broken, the answer is STOP. The check also works when you paste it into your own script. |
-| `test_nist.py` | The math is right. NIST, the US standards office that published this type of signature, also publishes 136 test signatures with the right answer for each one. We accept and refuse the same ones. In 24 cases, the signature has the wrong size, so we say STOP before any math. The cases run through a copy of `check.sh` with one changed line, because NIST signs plain messages and minisign signs a fingerprint. |
-| `test_openssl.py` | OpenSSL agrees with us on the math and on that one line. It signs random files, and then both tools check the same good and broken copies. This one needs OpenSSL 3.5 or newer, and is skipped without it. |
-| `test_minisign.py` | The real minisign agrees with us on the files that it writes. This one needs minisign 2, and is skipped without it. |
-| `test_add.py` | The owner's side works. `add.sh` adds the check, renews it and changes the key without harming your script. In seven kinds of scripts, the two lines that it prints install the real file and never the fake. The README says the right number of lines. |
-| `test_docs.py` | Most commands in `docs/` work as people copy them. The real file installs, and a fake does not. This one needs minisign 2, and is skipped without it. |
-| `small.sh` | The main checks also pass on very small systems, such as `busybox` and Alpine. |
+| `test_check.py` | Checks BAD for changed files, changed signatures, wrong keys and old releases with new names. Expects STOP for missing or malformed input. Runs the check after pasting it into an installer. |
+| `test_nist.py` | Compares results against 136 NIST signature cases. Of those, 24 have the wrong signature size and get STOP before verification. The test changes one line in a copy of `check.sh` because NIST signs messages and minisign signs a digest. |
+| `test_openssl.py` | Compares results on random files and changed copies against OpenSSL 3.5 or newer, including the line adapted for the NIST cases. Skips when that version is unavailable. |
+| `test_minisign.py` | Checks files signed by minisign 2. Skips when minisign 2 is unavailable. |
+| `test_add.py` | Checks that `add.sh` adds and updates the checker, changes the key and preserves the rest of the installer. In seven script patterns, its two printed lines install only the signed file. The tests check the line count against the README. |
+| `test_docs.py` | Runs commands copied from the guides to make sure the signed file installs and a modified file fails. Skips when minisign 2 is unavailable. |
+| `small.sh` | Runs the main checks on minimal systems such as `busybox` and Alpine. |
 
 GitHub runs all of this on macOS and Linux for each change. It gets minisign with `get-minisign.sh`, and it checks that download with `check.sh`.
 
@@ -40,7 +40,7 @@ GitHub runs all of this on macOS and Linux for each change. It gets minisign wit
 
 ## See a test catch a mistake
 
-Copy `check.sh`, break something in the copy, and point the tests at it:
+Copy `check.sh`, make a deliberate error in the copy and point the tests at it.
 
 ```
 cp check.sh /tmp/broken.sh
@@ -49,6 +49,6 @@ PQ_CHECK=/tmp/broken.sh python3 -m unittest
 
 For example, change `exit 3; exit 4` to `exit 3; exit 3`. Then the last code no longer matters, and `test_changed_file` fails.
 
-## What the tests do not prove
+## Cryptographic review and key storage
 
-They do not replace a review by a cryptographer. They also say nothing about how safely the owner keeps the secret key.
+The tests cover the checker’s behavior. Cryptographic review and the signer’s private key storage need separate checks.

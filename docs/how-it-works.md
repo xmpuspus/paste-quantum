@@ -1,47 +1,45 @@
-# Fingerprints lead from your file up to the owner's key
+# How Paste checks a Minisign 2 signature
 
-![A real check climbs from a file to the key and prints GOOD. One letter changes, and the next check prints BAD.](../assets/how-it-works.gif)
+![A check prints GOOD for the original file. After one letter changes, it prints BAD.](../assets/how-it-works.gif)
 
-## A fingerprint is a short code for a file
+## SHA-256 produces a 64-character hexadecimal digest
 
-SHA-256 turns any file into a code of 64 characters. The same file always gives the same code. Change one letter, and you get a completely different code:
+SHA-256 produces the same digest for the same file. This example shows the digest before and after a one-letter change.
 
 ```
 Hello!   334d016f755cd6dc58c53a86e183882f8ec14f52fb05345887c8a5edd42c87b7
 Hellp!   93ee0d46aa4359a9e6b18232ed99075d24977423611d8626380193940dbe869e
 ```
 
-People have not found a way to turn the code back into the file. They can only guess files and test each one.
+The digest lets Paste detect changes without storing a second copy of the file.
 
-## The owner signs by giving away 14 secret numbers
+## The signature reveals 14 values selected for the file
 
-The owner's computer can make a huge set of secret numbers from one small secret. The owner keeps that secret and shares one fingerprint. With it, anybody can check the numbers that the owner gives away. This fingerprint is the second half of the public key.
+The signer's computer derives a large set of secret values from one small secret. The signer keeps that secret and publishes a digest. This digest is the second half of the public key and lets anyone check values disclosed in a signature.
 
-To sign a file, the owner takes its fingerprint. That picks 14 numbers from the set, and the owner puts them in the signature. The set is so big that numbers from old signatures are almost no help to a faker.
+The digest determines which 14 values the signer includes in the signature. The set is large enough that values from earlier signatures offer little help in forging a new one.
 
-## The check climbs until one code is left
+## The check compares the computed value with the public key
 
-The script takes the fingerprint of your download. Then it takes the 14 numbers from the signature and fingerprints them again and again. On the way up, it mixes in more pieces from the signature.
+The script hashes the downloaded file. It repeatedly hashes the 14 values from the signature with other values from the same signature.
 
-If the last code equals the second half of the public key, the owner's secret signed this exact file. The script prints GOOD. If one letter is different, the fingerprint picks other numbers. The 14 numbers in the signature no longer fit, so the last code is wrong. The script prints BAD.
+If the final value equals the second half of the public key, the signature matches the file and the script prints GOOD. A one-letter change alters which 14 values the script expects. The final value differs and the script prints BAD.
 
-The first check in the animation takes 2,131 fingerprints. The number changes a little with each signature.
+The first check in the animation computes 2,131 hashes. The count varies by signature.
 
-## A quantum computer gets little help against fingerprints
+## SLH-DSA uses hash functions to protect signatures
 
-Older signatures, such as RSA and ECDSA, rest on math problems that a large quantum computer could solve. As far as the public knows, a computer that large does not exist yet.
+A sufficiently powerful quantum computer can break RSA and ECDSA signatures. Today’s publicly known quantum computers cannot do this.
 
-This signature rests on fingerprints. The best known quantum attack on them is a faster way to guess, and the speed-up is limited.
+Minisign 2 uses SLH-DSA. NIST standardized this hash-based signature scheme in [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final) for use against quantum threats.
 
-This signature follows a public standard from NIST, the US standards agency: [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final). It is designed to resist attacks from a large quantum computer. Researchers have not proved that a fingerprint can never be turned back, so the standard calls that difficulty "presumed".
-
-## The comments in check.sh follow the same climb
+## Signature checks in check.sh
 
 | Comment in [check.sh](../check.sh) | What happens there |
 |---|---|
-| The owner signed the fingerprint | The script fingerprints the file. Then it joins that code, the signed comment with the file name, the key and a random number from the signature, and fingerprints them together. |
-| Step 1 | The script fingerprints each of the 14 numbers. Each result climbs 12 levels. On each level, it joins a piece from the signature, and the script fingerprints the pair. Then the 14 results become one code. |
-| Step 2 | That code climbs 7 floors. On each floor, it decides how many steps are left in 35 chains. Each step is one more fingerprint. The 35 ends become one code, which climbs 9 levels. |
-| Step 3 | The last code must equal the second half of the public key. |
+| The owner signed the fingerprint | The script hashes the file. It then combines that digest with the signed comment, the public key and a random value from the signature. It hashes the combined value. |
+| Step 1 | For each of the 14 values, the script computes a hash. At each of the next 12 levels it hashes the result with another value from the signature. It then combines the 14 results into one value. |
+| Step 2 | The script repeats this process across 7 layers. In each layer, it computes the remaining hashes in 35 chains. It combines the 35 results and hashes through another 9 levels. |
+| Step 3 | The final value must equal the second half of the public key. |
 
-In the animation, the brown boxes are the 14 numbers. On each floor, the thin bars are the 35 chains and the squares are the 9 levels.
+In the animation, the brown boxes show the 14 values. Within each layer, the thin bars show the 35 chains and the squares show the 9 levels.
