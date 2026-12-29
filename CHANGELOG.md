@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+- Test installers with their own shell flags. Try a different archive that still opens.
+- The installer update stops on shell syntax errors in the list helper. The archive example checks for a regular file.
+- The draft check reports when a folder denies access. The Minisign demo also works with `sha256sum`.
+- The full macOS job now has 40 minutes. You can still use your existing signatures.
+
 ## 0.3.0
 
 - Run `python3 rehearse.py` to test a copy of your installer with a temporary key and local downloads.

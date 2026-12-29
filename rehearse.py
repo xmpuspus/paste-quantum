@@ -17,6 +17,34 @@ class Downloads(SimpleHTTPRequestHandler):
         pass
 
 
+def replace_owner(source, owner):
+    prefix = rb"^[ \t]*PQ_OWNER="
+    content, count = re.subn(
+        prefix + rb"""(?:"[A-Za-z0-9+/ ]+"|'[A-Za-z0-9+/ ]+'|[A-Za-z0-9+/]+)"""
+        rb"(?:[ \t]+#.*|[ \t]*)$",
+        f'PQ_OWNER="{owner}"'.encode(),
+        source,
+        flags=re.MULTILINE,
+    )
+    if count != 1 or len(re.findall(prefix, source, re.MULTILINE)) != 1:
+        raise SystemExit("FAIL: expected one PQ_OWNER line in the installer.")
+    return content
+
+
+def changed_download(data):
+    # Changing the gzip timestamp leaves the packed files and their CRC intact.
+    if len(data) >= 10 and data.startswith(b"\x1f\x8b\x08") and not data[3] & 2:
+        return data[:4] + bytes([data[4] ^ 1]) + data[5:]
+    return data + b"changed"
+
+
+def read_fixture(path):
+    try:
+        return path.read_bytes()
+    except OSError as exc:
+        raise SystemExit(f"FAIL: cannot read {path}: {exc.strerror}") from None
+
+
 def prepare(args, root):
     script = root / "install.sh"
     signer = os.getenv("MINISIGN", "minisign")
@@ -28,28 +56,24 @@ def prepare(args, root):
         stdout=subprocess.DEVNULL,
     )
     owner = public.read_text().splitlines()[1]
-    source = args.installer.read_bytes()
-    content, count = re.subn(
-        rb"""^PQ_OWNER=(?:"[A-Za-z0-9+/ ]+"|'[A-Za-z0-9+/ ]+'|[A-Za-z0-9+/]+)"""
-        rb"[ \t]*(?:#.*)?$",
-        f'PQ_OWNER="{owner}"'.encode(),
-        source,
-        flags=re.MULTILINE,
-    )
-    if count != 1 or len(re.findall(rb"^PQ_OWNER=", source, re.MULTILINE)) != 1:
-        raise SystemExit("FAIL: expected one PQ_OWNER line in the installer.")
-    script.write_bytes(content)
-    data = args.file.read_bytes()
+    script.write_bytes(replace_owner(read_fixture(args.installer), owner))
+    if args.direct:
+        if not script.read_bytes().startswith(b"#!"):
+            raise SystemExit("FAIL: --direct needs an installer with a shebang.")
+        script.chmod(0o700)
+    data = read_fixture(args.file)
     name = args.file.name
+    changed = read_fixture(args.changed) if args.changed else changed_download(data)
+    if changed == data:
+        raise SystemExit("FAIL: --changed needs a different download.")
     files = {name: data}
     if args.list:
         files[args.list] = f"{hashlib.sha256(data).hexdigest()}  {name}\n".encode()
     signed = args.list or name
     fixture = root / "fixture"
-    fixture.write_bytes(files[signed])
-    signatures = []
-    expected_name = args.signed_name or signed
-    for label in [expected_name, "old/" + expected_name]:
+
+    def sign(content, label):
+        fixture.write_bytes(content)
         dest = root / "signature"
         subprocess.run(
             [
@@ -67,23 +91,41 @@ def prepare(args, root):
             ],
             check=True,
         )
-        signatures.append(dest.read_bytes())
+        return dest.read_bytes()
+
+    expected_name = args.signed_name or signed
+    primary = sign(files[signed], expected_name)
+    old = sign(files[signed], "old/" + expected_name)
+    alternate = {name: changed}
+    if args.changed:
+        if args.list:
+            alternate[args.list] = (
+                f"{hashlib.sha256(changed).hexdigest()}  {name}\n".encode()
+            )
+        alternate[signed + ".minisig2"] = sign(alternate[signed], expected_name)
     key.unlink()
     sig = signed + ".minisig2"
-    valid = {**files, sig: signatures[0]}
-    return [
+    valid = {**files, sig: primary}
+    cases = [
         ("signed release", valid),
-        ("changed download", {**valid, name: data + b"changed"}),
+        ("changed download", {**valid, name: changed}),
         ("missing signature", files),
-        ("different signed name", {**files, sig: signatures[1]}),
+        ("different signed name", {**files, sig: old}),
     ]
+    if args.changed:
+        cases.append(("signed alternate", alternate))
+    return cases
 
 
 def exercise(args, root, url, cases):
-    expected = (args.expected or args.file).read_bytes()
+    expected = read_fixture(args.expected or args.file)
+    alternate = (
+        read_fixture(args.changed_expected or args.changed) if args.changed else None
+    )
     for number, (label, files) in enumerate(cases * 2):
         upgrade = number < len(cases)
-        valid = number % len(cases) == 0
+        control = label == "signed alternate"
+        valid = control or number % len(cases) == 0
         label += " (upgrade)" if upgrade else " (new install)"
         web = root / "web"
         for item in web.iterdir():
@@ -105,17 +147,24 @@ def exercise(args, root, url, cases):
             args.url_var: url,
             args.bin_var: str(folder),
         }
-        run = subprocess.run(
-            ["sh", root / "install.sh"],
-            check=False,
-            cwd=home,
-            env=env,
-            timeout=60,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-        )
+        try:
+            run = subprocess.run(
+                [root / "install.sh"] if args.direct else ["sh", root / "install.sh"],
+                check=False,
+                cwd=home,
+                env=env,
+                timeout=60,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+            )
+        except OSError as exc:
+            line = (root / "install.sh").read_bytes().splitlines()[0]
+            command = line.decode(errors="replace") if args.direct else "sh"
+            raise SystemExit(f"FAIL: cannot start {command}: {exc.strerror}") from None
+        except subprocess.TimeoutExpired:
+            raise SystemExit(f"FAIL: {label} timed out.") from None
         if valid or upgrade:
-            wanted = expected if valid else previous
+            wanted = alternate if control else expected if valid else previous
             if (
                 output.is_symlink()
                 or not output.is_file()
@@ -145,13 +194,33 @@ def main():
     parser.add_argument("bin_var", help="variable for the install directory")
     parser.add_argument("output", help="installed file name")
     parser.add_argument("--list", help="signed checksum list name")
+    parser.add_argument(
+        "--changed", type=Path, help="a different valid archive for the refusal test"
+    )
+    parser.add_argument(
+        "--direct",
+        action="store_true",
+        help="run the copy with its own interpreter and flags",
+    )
     parser.add_argument("--signed-name", help="exact name in the signed comment")
     parser.add_argument(
         "--expected",
         type=Path,
         help="expected installed file if the download is an archive",
     )
+    parser.add_argument(
+        "--changed-expected",
+        type=Path,
+        help="expected installed file from the second archive",
+    )
     args = parser.parse_args()
+    if args.changed_expected and not (args.changed and args.expected):
+        parser.error("--changed-expected needs --changed and --expected")
+    if args.changed and args.expected and not args.changed_expected:
+        parser.error("give --changed-expected for the second archive")
+    for path in (args.installer, args.changed, args.expected, args.changed_expected):
+        if path is not None and not path.is_file():
+            parser.error(f"expected a regular file: {path}")
     if args.signed_name is not None and not re.fullmatch(
         r"[^\x00-\x1f]+", args.signed_name
     ):

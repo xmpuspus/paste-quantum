@@ -4,7 +4,11 @@
 # ---- signed list ----
 pq_sums() (
   export LC_ALL=C
-  stop_list() { echo "STOP: $1" >&2; exit 2; }
+  list_message() {
+    if [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then printf '\033[1;%sm%s\033[0m: %s\n' "$@"
+    else printf '%s: %s\n' "$2" "$3"; fi >&2
+  }
+  stop_list() { list_message 35 STOP "$1"; exit 2; }
   [ "$#" -ge 4 ] && [ -n "$3" ] || stop_list "give a key, list, expected list name and at least one file."
   [ -f "$2" ] || stop_list "the checksum list is missing."
   work=$(mktemp -d) && [ -n "$work" ] || stop_list "cannot make a private folder."
@@ -22,12 +26,25 @@ pq_sums() (
             item !~ /^[a-zA-Z0-9_+][a-zA-Z0-9_.+-]*$/ || seen[item]++) invalid=1
         if ("x" item == "x" name) found=hash }
       END { if (!invalid && found!="") print found }' <"$work/list") || stop_list "cannot read the list."
-    if [ -z "$want" ]; then echo "BAD: invalid list or missing entry for $name." >&2; result=1; continue; fi
-    if [ ! -f "$file" ]; then echo "BAD: missing file $name." >&2; result=1; continue; fi
+    if [ -z "$want" ]; then list_message 31 BAD "invalid list or missing entry for $name."; result=1; continue; fi
+    if [ ! -f "$file" ]; then
+      parent=$file
+      [ ! -L "$parent" ] || stop_list "cannot access the link for $name."
+      while [ "${parent%/*}" != "$parent" ]; do
+        parent=${parent%/*}
+        [ -n "$parent" ] || break
+        if [ -d "$parent" ]; then
+          [ -x "$parent" ] || stop_list "cannot access the folder for $name."
+          break
+        fi
+        [ ! -L "$parent" ] || stop_list "cannot access the folder for $name."
+      done
+      list_message 31 BAD "missing file $name."; result=1; continue
+    fi
     if command -v sha256sum >/dev/null 2>&1; then got=$(sha256sum <"$file"); else got=$(shasum -a 256 <"$file"); fi ||
       stop_list "cannot read $name or calculate SHA-256."
-    if [ "${got%% *}" = "$want" ]; then echo "GOOD: $name matches the signed list." >&2
-    else echo "BAD: $name differs from the signed list." >&2; result=1; fi
+    if [ "${got%% *}" = "$want" ]; then list_message 32 GOOD "$name matches the signed list."
+    else list_message 31 BAD "$name differs from the signed list."; result=1; fi
   done
   exit "$result"
 )

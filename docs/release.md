@@ -20,7 +20,9 @@ sh /trusted/paste-quantum/sums.sh "$key" SHA256SUMS-1 SHA256SUMS-1 app-linux app
 
 The first list argument is the local path. The second is the signed name you expect. Keep the signature next to the list with the suffix `.minisig2`.
 
-The command checks the signature once and reports each requested file. A missing or different file fails the job. It ignores extra files in the folder. Use files only after exit 0.
+The command checks the signature once and reports each requested file. A missing or different file fails the job.
+
+An unresolved link gives STOP because the checker cannot distinguish a missing target from a blocked folder. It ignores extra files in the folder. Use files only after exit 0.
 
 ## Put the check into an installer
 
@@ -59,7 +61,15 @@ The test runs each case for a fresh install and an upgrade. First the right byte
 
 The test starts a fresh install without a bin folder. It checks the bytes, exit code and execute permission of the command. For upgrades, it installs a small script that prints `0.0.0`. A failed upgrade must leave that script intact and executable. Use a separate test if your installer needs a real older version.
 
-Keep the `PQ_OWNER` assignment on its own line. The test accepts exit codes 1 through 125 for a refused download.
+Keep `add.sh` and `sums.sh` from the same release. The updater checks the exact list helper before it copies it.
+
+Keep the `PQ_OWNER` assignment on its own line. The test counts lines that start with `PQ_OWNER=`, even after spaces or tabs. Omit such lines from help text and here-documents. Put a space before a comment. The test accepts exit codes 1 through 125 for a refused download.
+
+The default command is `sh install.sh`. Add `--direct` to run the test copy with the interpreter and flags from its first line.
+
+For a regular gzip archive, the test changes one byte of the header timestamp. The archive still opens. For another format or a gzip header with a checksum, the test appends bytes. For a second archive, use `--changed other.tar.gz --changed-expected other/app` with `--expected app`.
+
+For a direct download, use `--changed other-build` alone. The test signs the alternate download and compares the installed bytes with the file you named. Use only a trusted test file for this step.
 
 Use `--signed-name v1/tinycat-1.0.0` if the installer expects a version in the signed name. The test cannot prove that the script never opened a file before checking it.
 

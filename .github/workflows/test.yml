@@ -15,7 +15,8 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # The Intel runner took over 20 minutes on the full installer tests.
+    timeout-minutes: 40
     env:
       # Both systems have OpenSSL 3.5 or newer, and we get minisign below. So both second opinions must run here.
       PQ_NEED_ALL: 1

@@ -10,7 +10,7 @@ From the main folder of the repo:
 python3 -m unittest
 ```
 
-You need Python 3.9 or newer and nothing else. The tests take about a minute. Each one works in its own temporary folder and removes it at the end.
+You need Python 3.9 or newer and nothing else. The full set can take over 20 minutes on macOS. Each one works in its own temporary folder and removes it at the end.
 
 On a small system without Python, run the short version:
 
