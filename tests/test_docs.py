@@ -149,6 +149,11 @@ class Docs(unittest.TestCase):
             self.assertFalse(self.installs(text), one)
             self.assertIn("BAD", self.said)
             (self.web / f"{name}.{other}").write_bytes(kept)
+            signature = self.web / f"{name}.{one}"
+            saved = signature.read_bytes()
+            signature.unlink()
+            self.assertFalse(self.installs(text), f"missing {one}")
+            signature.write_bytes(saved)
 
     def test_change_the_key(self):
         setup = commands("companies.md", "You can change a key without breaking installs")[0]

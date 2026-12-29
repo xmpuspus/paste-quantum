@@ -39,7 +39,7 @@ Minisign 2 uses SLH-DSA. NIST standardized this hash-based signature scheme in [
 |---|---|
 | The owner signed the fingerprint | The script hashes the file. It then combines that digest with the signed comment, the public key and a random value from the signature. It hashes the combined value. |
 | Step 1 | For each of the 14 values, the script computes a hash. At each of the next 12 levels it hashes the result with another value from the signature. It then combines the 14 results into one value. |
-| Step 2 | The script repeats this process across 7 layers. In each layer, it computes the remaining hashes in 35 chains. It combines the 35 results and hashes through another 9 levels. |
+| Step 2 | The result from Step 1 feeds into the first of 7 layers. In each layer, the script computes the remaining hashes in 35 chains. It combines the 35 results and hashes through another 9 levels. |
 | Step 3 | The final value must equal the second half of the public key. |
 
 In the animation, the brown boxes show the 14 values. Within each layer, the thin bars show the 35 chains and the squares show the 9 levels.

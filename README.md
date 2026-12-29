@@ -12,6 +12,8 @@ After we appended one byte to uv, Paste rejected that copy and accepted ripgrep.
 
 [Check a download](#check-a-download) · [Add the check to an installer](#add-signature-checks-to-an-installer) · [Sign a release](docs/release.md) · [What the signature tells you](#what-the-signature-tells-you)
 
+<a name="try-it"></a>
+
 ## Try Paste
 
 Run `sh try.sh` from a trusted checkout. It downloads and runs the checker from `main`, so you must trust that branch. Paste accepts the original and rejects a copy with one letter changed.
@@ -42,6 +44,8 @@ sh check.sh "$PUBLIC_KEY" tool-1.4.0.tar.gz
 
 Paste writes the result to standard error. Continue only on exit code 0.
 
+<a name="you-add-it-in-three-steps"></a>
+
 ## Add signature checks to an installer
 
 ### 1. Create a signing key
@@ -69,7 +73,7 @@ curl -fsSL "$url" -o "$file" || exit 1
   pq_check "$PQ_OWNER" "$file" "$file.minisig2" "${url##*/}"; } || { rm -f "$file"; exit 1; }
 ```
 
-The last argument to `pq_check` is the filename from `$url`. Choose the version independently and build `$url` with that version in the filename. If the download server also chooses the version, an older signed file can pass.
+The last argument to `pq_check` is the filename from `$url`. Choose the version independently and build `$url` with that version in the filename. If the download server chooses the version, an older signed file can pass.
 
 Keep the check in the main script. An `exit` inside a pipeline or subshell can leave the installer running.
 
@@ -86,6 +90,8 @@ minisign -Sm myapp-1.0.0-linux.tar.gz myapp-1.0.0-mac.tar.gz
 Upload each file and its `.minisig2` signature to the draft. Publish them together.
 
 ![A maintainer creates a key, adds the check to an installer and signs a file.](assets/steps.gif)
+
+<a name="what-happens-if-an-update-fails"></a>
 
 ## Test fresh installs and upgrades
 
@@ -110,6 +116,8 @@ After a failed upgrade, the test checks that the earlier file remains executable
 | Update an existing check | Run `sh add.sh path/to/install.sh`. Use `--same` to compare the copies. |
 | Replace a signing key | [Plan the change](docs/companies.md#you-can-change-a-key-without-breaking-installs) |
 
+<a name="what-the-signature-proves"></a>
+
 ## What the signature tells you
 
 If someone replaces a download, they can replace a checksum on the same page. A signed list lets you check both against a public key you already trust.
@@ -117,6 +125,8 @@ If someone replaces a download, they can replace a checksum on the same page. A 
 A valid signature tells you the file matches what the key holder signed. You still need to choose the version and decide whether the software is safe to run. Anyone who controls your installer can remove the check. Anyone who controls the signing key can sign a replacement.
 
 [Peek Quantum](https://github.com/xmpuspus/peek-quantum/blob/main/docs/upgrade.md) publishes a signed list for its shell script and desktop bundle. You can check both files with Paste.
+
+<a name="why-post-quantum-signatures"></a>
 
 ### What a quantum computer can break
 
