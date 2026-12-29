@@ -79,7 +79,9 @@ class Docs(unittest.TestCase):
         script.write_text(START % (key or self.key, block()) + text + "\necho installed\n")
         done = subprocess.run(["sh", script], cwd=folder, env=self.env, capture_output=True, text=True, check=False, timeout=60)
         self.said = done.stderr
-        return done.stdout.endswith("installed\n")
+        installed = done.stdout.endswith("installed\n")
+        self.assertEqual(done.returncode == 0, installed, done.stderr)
+        return installed
 
     def swap(self, name="myapp-1.0.0-linux.tar.gz"):
         with open(self.web / name, "ab") as f:

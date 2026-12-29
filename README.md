@@ -48,6 +48,8 @@ Paste writes the result to standard error. Continue only on exit code 0.
 
 ## Add signature checks to an installer
 
+<a name="1-create-your-signing-key"></a>
+
 ### 1. Create a signing key
 
 Run [Minisign 2](https://github.com/jedisct1/minisign/releases) or newer on the machine you use to sign releases.
@@ -57,6 +59,8 @@ minisign -G
 ```
 
 Back up the secret key and password separately. Keep both out of the repository. Save the public key as `minisign2.pub` and share it with your users.
+
+<a name="2-check-the-download-before-you-open-it"></a>
 
 ### 2. Check the file before extraction
 
@@ -73,11 +77,13 @@ curl -fsSL "$url" -o "$file" || exit 1
   pq_check "$PQ_OWNER" "$file" "$file.minisig2" "${url##*/}"; } || { rm -f "$file"; exit 1; }
 ```
 
-The last argument to `pq_check` is the filename from `$url`. Choose the version independently and build `$url` with that version in the filename. If the download server chooses the version, an older signed file can pass.
+Choose the version independently of the download server. Set `$url` to end in the exact signed filename, including the version. Omit query strings and fragments. The last argument to `pq_check` checks that filename. If the download server chooses the version, an older signed file can pass.
 
 Keep the check in the main script. An `exit` inside a pipeline or subshell can leave the installer running.
 
 Compare the [original installer](example/install-without-check.sh) with the [installer that checks the signature](example/install.sh). The [recipes](docs/recipes.md) cover wget, archives and CI.
+
+<a name="3-sign-the-files-you-ship"></a>
 
 ### 3. Sign the release files
 

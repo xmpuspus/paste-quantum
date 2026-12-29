@@ -25,7 +25,7 @@ sh tests/small.sh
 | `test_release.py` | Check a release list and test a plain install and a tar archive with a temporary signing key. |
 | `test_check.py` | Checks BAD for changed files, changed signatures, wrong keys and old releases with new names. Expects STOP for missing or malformed input. Runs the check after pasting it into an installer. |
 | `test_nist.py` | Compares results against 136 NIST signature cases. Of those, 24 have the wrong signature size and get STOP before verification. The test changes one line in a copy of `check.sh` because NIST signs messages and minisign signs a digest. |
-| `test_openssl.py` | Compares results on random files and changed copies against OpenSSL 3.5 or newer, including the line adapted for the NIST cases. Skips when that version is unavailable. |
+| `test_openssl.py` | Compares results on random files and changed copies against OpenSSL 3.5 or newer using the Minisign message format. Skips when that version is unavailable. |
 | `test_minisign.py` | Checks files signed by minisign 2. Skips when minisign 2 is unavailable. |
 | `test_add.py` | Checks that `add.sh` adds and updates the checker, changes the key and preserves the rest of the installer. In seven script patterns, its two printed lines install only the signed file. The tests check the line count against the README. |
 | `test_docs.py` | Runs commands copied from the guides to make sure the signed file installs and a modified file fails. Skips when minisign 2 is unavailable. |
