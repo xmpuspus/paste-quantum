@@ -2,7 +2,7 @@
 # Download two upstream archives into a temporary mirror. Never extract or run them.
 # The signature represents the demo mirror operator. Neither upstream project uses this key.
 set -eu
-repo=$(cd "$(dirname "$0")/.." && pwd)
+repo=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 tool=${MINISIGN:-minisign}
@@ -32,6 +32,11 @@ if [ "${1:-}" = --record ]; then
 else
   printf x >> mirror/uv-0.14.0.tar.gz
   code=0
-  sh sums.sh "$key" "$list" "$list" mirror/ripgrep-16.0.0.tar.gz mirror/uv-0.14.0.tar.gz || code=$?
-  [ "$code" = 1 ] || { echo "Expected BAD for the changed copy." >&2; exit 1; }
+  sh sums.sh "$key" "$list" "$list" mirror/ripgrep-16.0.0.tar.gz mirror/uv-0.14.0.tar.gz 2>result || code=$?
+  cat result >&2
+  if [ "$code" != 1 ] || ! grep -Fxq 'GOOD: ripgrep-16.0.0.tar.gz matches the signed list.' result ||
+    ! grep -Fxq 'BAD: uv-0.14.0.tar.gz differs from the signed list.' result; then
+    echo "Expected GOOD for ripgrep and BAD for the changed uv copy." >&2
+    exit 1
+  fi
 fi

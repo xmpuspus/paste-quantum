@@ -45,6 +45,11 @@ class Release(unittest.TestCase):
         self.call("sh", "add.sh", "--sums", script, self.key, code=2)
         self.assertEqual(script.read_text(), original)
 
+        helper = (REPO / "sums.sh").read_text().replace("\n# ---- end", "\ncat <<MISSING\n# ---- end")
+        (self.root / "sums.sh").write_text(helper)
+        self.call("sh", "add.sh", "--sums", script, self.key, code=2)
+        self.assertEqual(script.read_text(), original)
+
     def test_owner_line(self):
         from rehearse import replace_owner
 
@@ -86,10 +91,14 @@ class Release(unittest.TestCase):
         self.sign(self.entry)
         blocked = self.root / "blocked"
         blocked.mkdir()
+        (self.root / "alias").symlink_to(blocked / "inner")
+        (self.root / "linked").mkdir()
+        (self.root / "linked/app").symlink_to(blocked / "app")
         blocked.chmod(0)
         try:
             if not os.access(blocked, os.X_OK):
-                self.assertIn("cannot access", self.call(*check, "SHA256SUMS-1", "blocked/app", code=2).stderr)
+                for path in ("blocked/app", "linked/app", "alias/app"):
+                    self.assertIn("cannot access", self.call(*check, "SHA256SUMS-1", path, code=2).stderr)
         finally:
             blocked.chmod(0o700)
         (self.root / "app").write_bytes(b"changed")
@@ -133,7 +142,7 @@ class Release(unittest.TestCase):
         script = self.root / "install.sh"
         script.write_text((REPO / "example/from-list.sh").read_text())
         self.call("sh", REPO / "add.sh", "--sums", script, self.key)
-        self.call(
+        command = [
             sys.executable,
             REPO / "rehearse.py",
             script,
@@ -145,7 +154,14 @@ class Release(unittest.TestCase):
             "SHA256SUMS-1",
             "--expected",
             "app",
-        )
+        ]
+        self.call(*command)
+        other = self.root / "other"
+        other.mkdir()
+        (other / "app").write_bytes(b"another build")
+        self.call("tar", "-czf", "other.tar.gz", "-C", other, "app")
+        self.assertEqual(self.call("tar", "-xOzf", "other.tar.gz", "app").stdout, "another build")
+        self.assertEqual(self.call(*command, "--changed", "other.tar.gz").stdout.count("PASS"), 8)
 
     def test_archive_needs_regular_file(self):
         script = self.root / "install.sh"
@@ -190,6 +206,13 @@ class Release(unittest.TestCase):
         ]
         self.assertEqual(self.call(*command).stdout.count("PASS"), 8)
         self.assertEqual(script.read_bytes(), before)
+        os.mkfifo(self.root / "pipe")
+        for option in ("--changed", "--expected"):
+            self.assertIn("regular file", self.call(*command, option, "pipe", code=2).stderr)
+        script.write_bytes(before.replace(b"#!/bin/sh", b"#!/no/such/interpreter", 1))
+        error = self.call(*command, "--direct", code=1).stderr
+        self.assertIn("/no/such/interpreter", error)
+        self.assertNotIn("Traceback", error)
         alternate = self.root / "alternate"
         alternate.write_bytes(b"another build")
         script.write_text(before.decode().replace("#!/bin/sh", "#!/bin/sh -e\nfalse", 1))

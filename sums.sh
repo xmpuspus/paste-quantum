@@ -29,6 +29,7 @@ pq_sums() (
     if [ -z "$want" ]; then list_message 31 BAD "invalid list or missing entry for $name."; result=1; continue; fi
     if [ ! -f "$file" ]; then
       parent=$file
+      [ ! -L "$parent" ] || stop_list "cannot access the link for $name."
       while [ "${parent%/*}" != "$parent" ]; do
         parent=${parent%/*}
         [ -n "$parent" ] || break
@@ -36,6 +37,7 @@ pq_sums() (
           [ -x "$parent" ] || stop_list "cannot access the folder for $name."
           break
         fi
+        [ ! -L "$parent" ] || stop_list "cannot access the folder for $name."
       done
       list_message 31 BAD "missing file $name."; result=1; continue
     fi

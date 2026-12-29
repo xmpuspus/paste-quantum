@@ -59,7 +59,7 @@ The test runs each case for a fresh install and an upgrade. First the right byte
 
 The test starts a fresh install without a bin folder. It checks the bytes, exit code and execute permission of the command. For upgrades, it installs a small script that prints `0.0.0`. A failed upgrade must leave that script intact and executable. Use a separate test if your installer needs a real older version.
 
-Keep the `PQ_OWNER` assignment on its own line. Put a space before a comment. The test accepts exit codes 1 through 125 for a refused download.
+Keep the `PQ_OWNER` assignment on its own line. The test counts lines that start with `PQ_OWNER=`, even after spaces or tabs. Omit such lines from help text and here-documents. Put a space before a comment. The test accepts exit codes 1 through 125 for a refused download.
 
 The default command is `sh install.sh`. Add `--direct` to run the test copy with the interpreter and flags from its first line.
 

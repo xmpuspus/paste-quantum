@@ -123,15 +123,22 @@ def exercise(args, root, url, cases):
             args.url_var: url,
             args.bin_var: str(folder),
         }
-        run = subprocess.run(
-            [root / "install.sh"] if args.direct else ["sh", root / "install.sh"],
-            check=False,
-            cwd=home,
-            env=env,
-            timeout=60,
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-        )
+        try:
+            run = subprocess.run(
+                [root / "install.sh"] if args.direct else ["sh", root / "install.sh"],
+                check=False,
+                cwd=home,
+                env=env,
+                timeout=60,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+            )
+        except OSError as exc:
+            line = (root / "install.sh").read_bytes().splitlines()[0]
+            command = line.decode(errors="replace") if args.direct else "sh"
+            raise SystemExit(f"FAIL: cannot start {command}: {exc.strerror}") from None
+        except subprocess.TimeoutExpired:
+            raise SystemExit(f"FAIL: {label} timed out.") from None
         if valid or upgrade:
             wanted = expected if valid else previous
             if (
@@ -178,6 +185,9 @@ def main():
         help="expected installed file if the download is an archive",
     )
     args = parser.parse_args()
+    for path in (args.installer, args.changed, args.expected):
+        if path is not None and not path.is_file():
+            parser.error(f"expected a regular file: {path}")
     if args.signed_name is not None and not re.fullmatch(
         r"[^\x00-\x1f]+", args.signed_name
     ):
