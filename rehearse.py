@@ -119,6 +119,9 @@ def prepare(args, root):
 
 def exercise(args, root, url, cases):
     expected = read_fixture(args.expected or args.file)
+    alternate = (
+        read_fixture(args.changed_expected or args.changed) if args.changed else None
+    )
     for number, (label, files) in enumerate(cases * 2):
         upgrade = number < len(cases)
         control = label == "signed alternate"
@@ -161,12 +164,11 @@ def exercise(args, root, url, cases):
         except subprocess.TimeoutExpired:
             raise SystemExit(f"FAIL: {label} timed out.") from None
         if valid or upgrade:
-            wanted = expected if valid else previous
+            wanted = alternate if control else expected if valid else previous
             if (
                 output.is_symlink()
                 or not output.is_file()
-                or (not control and output.read_bytes() != wanted)
-                or (control and output.read_bytes() in (b"", previous))
+                or output.read_bytes() != wanted
             ):
                 problem = (
                     "wrong installed bytes" if valid else "changed the previous file"
@@ -206,8 +208,17 @@ def main():
         type=Path,
         help="expected installed file if the download is an archive",
     )
+    parser.add_argument(
+        "--changed-expected",
+        type=Path,
+        help="expected installed file from the second archive",
+    )
     args = parser.parse_args()
-    for path in (args.installer, args.changed, args.expected):
+    if args.changed_expected and not (args.changed and args.expected):
+        parser.error("--changed-expected needs --changed and --expected")
+    if args.changed and args.expected and not args.changed_expected:
+        parser.error("give --changed-expected for the second archive")
+    for path in (args.installer, args.changed, args.expected, args.changed_expected):
         if path is not None and not path.is_file():
             parser.error(f"expected a regular file: {path}")
     if args.signed_name is not None and not re.fullmatch(

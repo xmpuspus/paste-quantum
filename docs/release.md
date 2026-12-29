@@ -67,9 +67,9 @@ Keep the `PQ_OWNER` assignment on its own line. The test counts lines that start
 
 The default command is `sh install.sh`. Add `--direct` to run the test copy with the interpreter and flags from its first line.
 
-For a regular gzip archive, the test changes one byte of the header timestamp. The archive still opens. For another format or a gzip header with a checksum, the test appends bytes. Supply `--changed other.tar.gz` to test a second valid archive instead.
+For a regular gzip archive, the test changes one byte of the header timestamp. The archive still opens. For another format or a gzip header with a checksum, the test appends bytes. For a second archive, use `--changed other.tar.gz --changed-expected other/app` with `--expected app`.
 
-The test also signs the alternate download and checks that it installs with that signature. Use only a trusted test file for this step.
+For a direct download, use `--changed other-build` alone. The test signs the alternate download and compares the installed bytes with the file you named. Use only a trusted test file for this step.
 
 Use `--signed-name v1/tinycat-1.0.0` if the installer expects a version in the signed name. The test cannot prove that the script never opened a file before checking it.
 
