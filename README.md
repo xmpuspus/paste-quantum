@@ -100,7 +100,7 @@ The test runs a copy of your installer against local downloads. It checks the sa
 - The original signed file must install.
 - A changed file, a file without a signature and a file with a different signed name must each fail.
 
-After a failed upgrade, the earlier version must still run and its contents must match the original.
+After a failed upgrade, the test checks that the earlier file remains executable and its contents match the original.
 
 | Task | Instructions |
 |---|---|

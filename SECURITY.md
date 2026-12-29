@@ -34,4 +34,4 @@ Use a directory that only you can change. Avoid shared directories and directori
 
 ## Supported versions
 
-We publish fixes only for the latest release. Run `sh paste-quantum/add.sh install.sh` from the latest checkout to update an embedded check.
+Only the latest release receives fixes. From that checkout, run `sh add.sh path/to/install.sh` to update the check in your installer.
