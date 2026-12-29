@@ -14,7 +14,7 @@ We copied the official [uv 0.14.0](https://github.com/astral-sh/uv/releases/tag/
 
 ## Try it
 
-From a copy of this repo you trust, run the two commands below. The first checks the real [Minisign 2](https://github.com/jedisct1/minisign/releases/tag/2.0.1) archive for your system. The second checks a sample download. Neither command installs the download.
+From a copy of this repo you trust, run the two commands below. The first checks the real [Minisign 2](https://github.com/jedisct1/minisign/releases/tag/2.0.1) archive for your system. The second downloads and runs the checker from `main` on a sample file. Neither command installs the download.
 
 ```sh
 sh tests/get-minisign.sh "$(mktemp -d)" --verify-only

@@ -195,7 +195,12 @@ class Release(unittest.TestCase):
         script.write_text(before.decode().replace("#!/bin/sh", "#!/bin/sh -e\nfalse", 1))
         self.assertIn("FAIL", self.call(*command, "--direct", code=1).stderr)
         script.write_bytes(before)
+        marker = self.root / "seen"
+        download = 'curl -fsSL "$url" -o "$file"'
+        probe = f'{download}\n  if cmp -s "$file" "{alternate}"; then echo received >> "{marker}"; fi'
+        script.write_text(before.decode().replace(download, probe))
         self.call(*command, "--changed", alternate, "--direct")
+        self.assertEqual(marker.read_text().splitlines(), ["received", "received"])
         self.assertIn("different download", self.call(*command, "--changed", command[3], code=1).stderr)
         probe = '[ ! -x "$bin/tinycat" ] || "$bin/tinycat" --version >/dev/null'
         script.write_text(before.decode().replace('echo "Downloading $name"', probe))
