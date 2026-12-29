@@ -41,9 +41,11 @@ if [ -n "$sums" ]; then
   [ "$(markers <"$here/sums.sh")" = AB ] || die "Get sums.sh next to add.sh first."
   helper=$(sed -n '/^# ---- signed list ----$/,/^# ---- end signed list ----$/p' "$here/sums.sh") || die "Cannot read sums.sh."
   printf '%s\n' "$helper" | grep -q '^pq_sums() (' || die "The helper is missing from sums.sh. Your script is unchanged."
-  # Some shells accept an unfinished here-document at EOF. The helper needs none.
-  case $helper in *'<<'*) die "Unexpected redirection in sums.sh. Your script is unchanged.";; esac
-  printf '%s\n' "$helper" | sh -n 2>/dev/null || die "The shell cannot read the helper in sums.sh. Your script is unchanged."
+  # Use the helper from this release. Some shells defer syntax errors until a function runs.
+  if command -v sha256sum >/dev/null 2>&1; then digest=$(printf '%s\n' "$helper" | sha256sum)
+  else digest=$(printf '%s\n' "$helper" | shasum -a 256); fi
+  [ "${digest%% *}" = 9cda4d23576db76aa450861550cc698baa0deb3d4d2c3dc65e7cb8eae3901fb8 ] ||
+    die "Get sums.sh from the same release as add.sh. Your script is unchanged."
 fi
 current() {
   if [ -z "$sums" ]; then block "$here/check.sh"; return; fi

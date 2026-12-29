@@ -38,6 +38,13 @@ def changed_download(data):
     return data + b"changed"
 
 
+def read_fixture(path):
+    try:
+        return path.read_bytes()
+    except OSError as exc:
+        raise SystemExit(f"FAIL: cannot read {path}: {exc.strerror}") from None
+
+
 def prepare(args, root):
     script = root / "install.sh"
     signer = os.getenv("MINISIGN", "minisign")
@@ -49,14 +56,14 @@ def prepare(args, root):
         stdout=subprocess.DEVNULL,
     )
     owner = public.read_text().splitlines()[1]
-    script.write_bytes(replace_owner(args.installer.read_bytes(), owner))
+    script.write_bytes(replace_owner(read_fixture(args.installer), owner))
     if args.direct:
         if not script.read_bytes().startswith(b"#!"):
             raise SystemExit("FAIL: --direct needs an installer with a shebang.")
         script.chmod(0o700)
-    data = args.file.read_bytes()
+    data = read_fixture(args.file)
     name = args.file.name
-    changed = args.changed.read_bytes() if args.changed else changed_download(data)
+    changed = read_fixture(args.changed) if args.changed else changed_download(data)
     if changed == data:
         raise SystemExit("FAIL: --changed needs a different download.")
     files = {name: data}
@@ -64,10 +71,9 @@ def prepare(args, root):
         files[args.list] = f"{hashlib.sha256(data).hexdigest()}  {name}\n".encode()
     signed = args.list or name
     fixture = root / "fixture"
-    fixture.write_bytes(files[signed])
-    signatures = []
-    expected_name = args.signed_name or signed
-    for label in [expected_name, "old/" + expected_name]:
+
+    def sign(content, label):
+        fixture.write_bytes(content)
         dest = root / "signature"
         subprocess.run(
             [
@@ -85,23 +91,38 @@ def prepare(args, root):
             ],
             check=True,
         )
-        signatures.append(dest.read_bytes())
+        return dest.read_bytes()
+
+    expected_name = args.signed_name or signed
+    primary = sign(files[signed], expected_name)
+    old = sign(files[signed], "old/" + expected_name)
+    alternate = {name: changed}
+    if args.changed:
+        if args.list:
+            alternate[args.list] = (
+                f"{hashlib.sha256(changed).hexdigest()}  {name}\n".encode()
+            )
+        alternate[signed + ".minisig2"] = sign(alternate[signed], expected_name)
     key.unlink()
     sig = signed + ".minisig2"
-    valid = {**files, sig: signatures[0]}
-    return [
+    valid = {**files, sig: primary}
+    cases = [
         ("signed release", valid),
         ("changed download", {**valid, name: changed}),
         ("missing signature", files),
-        ("different signed name", {**files, sig: signatures[1]}),
+        ("different signed name", {**files, sig: old}),
     ]
+    if args.changed:
+        cases.append(("signed alternate", alternate))
+    return cases
 
 
 def exercise(args, root, url, cases):
-    expected = (args.expected or args.file).read_bytes()
+    expected = read_fixture(args.expected or args.file)
     for number, (label, files) in enumerate(cases * 2):
         upgrade = number < len(cases)
-        valid = number % len(cases) == 0
+        control = label == "signed alternate"
+        valid = control or number % len(cases) == 0
         label += " (upgrade)" if upgrade else " (new install)"
         web = root / "web"
         for item in web.iterdir():
@@ -144,7 +165,8 @@ def exercise(args, root, url, cases):
             if (
                 output.is_symlink()
                 or not output.is_file()
-                or output.read_bytes() != wanted
+                or (not control and output.read_bytes() != wanted)
+                or (control and output.read_bytes() in (b"", previous))
             ):
                 problem = (
                     "wrong installed bytes" if valid else "changed the previous file"

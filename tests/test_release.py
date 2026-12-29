@@ -50,6 +50,11 @@ class Release(unittest.TestCase):
         self.call("sh", "add.sh", "--sums", script, self.key, code=2)
         self.assertEqual(script.read_text(), original)
 
+        helper = (REPO / "sums.sh").read_text().replace("$(mktemp -d)", "$(if)")
+        (self.root / "sums.sh").write_text(helper)
+        self.assertIn("same release", self.call("sh", "add.sh", "--sums", script, self.key, code=2).stderr)
+        self.assertEqual(script.read_text(), original)
+
     def test_owner_line(self):
         from rehearse import replace_owner
 
@@ -69,6 +74,22 @@ class Release(unittest.TestCase):
         self.assertNotEqual(data, other)
         self.assertEqual(gzip.decompress(other), b"payload")
         self.assertNotEqual(changed_download(b"plain"), b"plain")
+        flagged = data[:3] + b"\x02" + data[4:]
+        self.assertEqual(changed_download(flagged), flagged + b"changed")
+
+    def test_rehearsal_errors(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        from rehearse import exercise, read_fixture
+
+        with self.assertRaisesRegex(SystemExit, "cannot read"):
+            read_fixture(self.root)
+        (self.root / "web").mkdir()
+        args = SimpleNamespace(expected=None, file=self.root / "app", output="app", url_var="URL", bin_var="BIN", direct=False)
+        timeout = patch("rehearse.subprocess.run", side_effect=subprocess.TimeoutExpired("sh", 60))
+        with timeout, self.assertRaisesRegex(SystemExit, "FAIL: signed release .* timed out"):
+            exercise(args, self.root, "local", [("signed release", {})])
 
     def test_draft(self):
         check = ["sh", REPO / "sums.sh", self.key, "SHA256SUMS-1"]
@@ -161,7 +182,9 @@ class Release(unittest.TestCase):
         (other / "app").write_bytes(b"another build")
         self.call("tar", "-czf", "other.tar.gz", "-C", other, "app")
         self.assertEqual(self.call("tar", "-xOzf", "other.tar.gz", "app").stdout, "another build")
-        self.assertEqual(self.call(*command, "--changed", "other.tar.gz").stdout.count("PASS"), 8)
+        self.assertEqual(self.call(*command, "--changed", "other.tar.gz").stdout.count("PASS"), 10)
+        self.call("tar", "-czf", "wrong.tar.gz", "other/app")
+        self.assertIn("signed alternate", self.call(*command, "--changed", "wrong.tar.gz", code=1).stderr)
 
     def test_archive_needs_regular_file(self):
         script = self.root / "install.sh"
@@ -223,7 +246,7 @@ class Release(unittest.TestCase):
         probe = f'{download}\n  if cmp -s "$file" "{alternate}"; then echo received >> "{marker}"; fi'
         script.write_text(before.decode().replace(download, probe))
         self.call(*command, "--changed", alternate, "--direct")
-        self.assertEqual(marker.read_text().splitlines(), ["received", "received"])
+        self.assertEqual(marker.read_text().splitlines(), ["received"] * 4)
         self.assertIn("different download", self.call(*command, "--changed", command[3], code=1).stderr)
         probe = '[ ! -x "$bin/tinycat" ] || "$bin/tinycat" --version >/dev/null'
         script.write_text(before.decode().replace('echo "Downloading $name"', probe))

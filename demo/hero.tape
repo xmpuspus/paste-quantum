@@ -13,6 +13,7 @@ Show
 Sleep 200ms
 Type 'sh sums.sh "$key" "$list" "$list" mirror/*'
 Enter
+Wait+Screen@20s /ripgrep-16.0.0.tar.gz matches/
 Wait+Screen@20s /uv-0.14.0.tar.gz matches/
 Sleep 1400ms
 Type 'printf x >> mirror/uv-0.14.0.tar.gz'
