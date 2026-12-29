@@ -57,7 +57,9 @@ python3 rehearse.py "$work/install.sh" "$work/app.tar.gz" APP_URL APP_BIN app --
 
 The test runs each case for a fresh install and an upgrade. First the right bytes must reach the install folder. Then a changed download, a missing signature and a different signed name must each fail. An upgrade must leave the old file intact. A failed first install must leave the target file absent.
 
-The test starts a fresh install without a bin folder. It checks the bytes, exit code and execute permission of the command. It also checks that a failed upgrade leaves the earlier command executable.
+The test starts a fresh install without a bin folder. It checks the bytes, exit code and execute permission of the command. For upgrades, it installs a small script that prints `0.0.0`. A failed upgrade must leave that script intact and executable. Use a separate test if your installer needs a real older version.
+
+Keep the `PQ_OWNER` assignment on its own line. The test accepts exit codes 1 through 125 for a refused download.
 
 Use `--signed-name v1/tinycat-1.0.0` if the installer expects a version in the signed name. The test cannot prove that the script never opened a file before checking it.
 

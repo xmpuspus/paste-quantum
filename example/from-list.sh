@@ -13,6 +13,7 @@ main() {
   pq_sums "$PQ_OWNER" "$folder/$list" "$list" "$folder/$name" || exit 1
   tar -xzf "$folder/$name" -C "$folder" app
   mkdir -p "$APP_BIN"
+  [ ! -d "$APP_BIN/app" ] || { echo "The command path is a directory." >&2; exit 1; }
   chmod +x "$folder/app"
   mv "$folder/app" "$APP_BIN/app"
 }

@@ -38,6 +38,11 @@ class Release(unittest.TestCase):
         check = ["sh", REPO / "sums.sh", self.key, "SHA256SUMS-1"]
         self.sign(self.entry)
         self.call(*check, "SHA256SUMS-1", "app")
+        (self.root / "other").write_bytes(b"hello")
+        self.sign(self.entry + self.entry.replace("app", "other"))
+        self.call(*check, "SHA256SUMS-1", "app", "other")
+        (self.root / "other").write_bytes(b"changed")
+        self.call(*check, "SHA256SUMS-1", "app", "other", code=1)
         self.sign(self.entry.replace("  app\n", " *app\r\n"))
         self.call(*check, "SHA256SUMS-1", "app")
         self.call(*check, "SHA256SUMS-2", "app", code=1)
@@ -65,6 +70,11 @@ class Release(unittest.TestCase):
         self.call("sh", script)
         self.call(*add, "--sums", code=2)
         original = script.read_text()
+        for tool in ("add.sh", "check.sh"):
+            shutil.copy(REPO / tool, self.root)
+        (self.root / "sums.sh").write_text("# ---- signed list ----\n# ---- end signed list ----\n")
+        self.call("sh", "add.sh", script, code=2)
+        self.assertEqual(script.read_text(), original)
         script.write_text(original.replace("app || exit 1", "app"))
         self.assertIn("Does your script stop", self.call(*add, script).stderr)
         damaged = original.replace("# ---- signed list ----", "").replace("# ---- end signed list ----", "")
@@ -113,6 +123,13 @@ class Release(unittest.TestCase):
         ]
         self.assertEqual(self.call(*command).stdout.count("PASS"), 8)
         self.assertEqual(script.read_bytes(), before)
+        probe = '[ ! -x "$bin/tinycat" ] || "$bin/tinycat" --version >/dev/null'
+        script.write_text(before.decode().replace('echo "Downloading $name"', probe))
+        self.call(*command)
+        script.write_text(before.decode().replace('echo "tinycat was not installed."', "no_such_cleanup"))
+        self.assertIn("127", self.call(*command, code=1).stderr)
+        script.write_text(before.decode().replace("PQ_OWNER=", "PQ_OWNER=old RELEASE=1 #"))
+        self.assertIn("PQ_OWNER", self.call(*command, code=1).stderr)
         for bad, reason in [
             ('[ -d "$bin" ] || exit 1', "new install"),
             ('[ ! -f "$bin/tinycat" ] || chmod -x "$bin/tinycat"', "previous"),

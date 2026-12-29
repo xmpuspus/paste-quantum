@@ -28,13 +28,15 @@ def prepare(args, root):
         stdout=subprocess.DEVNULL,
     )
     owner = public.read_text().splitlines()[1]
+    source = args.installer.read_bytes()
     content, count = re.subn(
-        rb"^PQ_OWNER=.*$",
+        rb"""^PQ_OWNER=(?:"[A-Za-z0-9+/ ]+"|'[A-Za-z0-9+/ ]+'|[A-Za-z0-9+/]+)"""
+        rb"[ \t]*(?:#.*)?$",
         f'PQ_OWNER="{owner}"'.encode(),
-        args.installer.read_bytes(),
+        source,
         flags=re.MULTILINE,
     )
-    if count != 1:
+    if count != 1 or len(re.findall(rb"^PQ_OWNER=", source, re.MULTILINE)) != 1:
         raise SystemExit("FAIL: expected one PQ_OWNER line in the installer.")
     script.write_bytes(content)
     data = args.file.read_bytes()
@@ -92,7 +94,7 @@ def exercise(args, root, url, cases):
         folder = home / "bin"
         home.mkdir()
         output = folder / args.output
-        previous = b"previous working version\n"
+        previous = b"#!/bin/sh\necho 0.0.0\n"
         if upgrade:
             folder.mkdir()
             output.write_bytes(previous)
@@ -128,7 +130,7 @@ def exercise(args, root, url, cases):
                 raise SystemExit(f"FAIL: {label} {what} command is not executable.")
         elif output.exists() or output.is_symlink():
             raise SystemExit(f"FAIL: {label} left a file behind.")
-        if valid != (run.returncode == 0) or run.returncode < 0:
+        if valid != (run.returncode == 0) or not 0 <= run.returncode < 126:
             raise SystemExit(f"FAIL: {label} returned {run.returncode}.")
         print(f"PASS  {label}")
 
