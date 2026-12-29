@@ -78,7 +78,10 @@ def prepare(args, root):
 
 def exercise(args, root, url, cases):
     expected = (args.expected or args.file).read_bytes()
-    for number, (label, files) in enumerate(cases):
+    for number, (label, files) in enumerate(cases * 2):
+        upgrade = number < len(cases)
+        valid = number % len(cases) == 0
+        label += " (upgrade)" if upgrade else " (new install)"
         web = root / "web"
         for item in web.iterdir():
             item.unlink()
@@ -89,7 +92,7 @@ def exercise(args, root, url, cases):
         folder.mkdir(parents=True)
         output = folder / args.output
         previous = b"previous working version\n"
-        if number:
+        if upgrade:
             output.write_bytes(previous)
             output.chmod(0o755)
         env = {
@@ -107,17 +110,20 @@ def exercise(args, root, url, cases):
             stdin=subprocess.DEVNULL,
             capture_output=True,
         )
-        if (
-            output.is_symlink()
-            or not output.is_file()
-            or output.read_bytes() != (previous if number else expected)
-        ):
-            raise SystemExit(
-                f"FAIL: {label} changed the previous file."
-                if number
-                else "FAIL: the signed file did not install correctly."
-            )
-        if (number == 0) != (run.returncode == 0) or run.returncode < 0:
+        if valid or upgrade:
+            wanted = expected if valid else previous
+            if (
+                output.is_symlink()
+                or not output.is_file()
+                or output.read_bytes() != wanted
+            ):
+                problem = (
+                    "wrong installed bytes" if valid else "changed the previous file"
+                )
+                raise SystemExit(f"FAIL: {label} {problem}.")
+        elif output.exists() or output.is_symlink():
+            raise SystemExit(f"FAIL: {label} left a file behind.")
+        if valid != (run.returncode == 0) or run.returncode < 0:
             raise SystemExit(f"FAIL: {label} returned {run.returncode}.")
         print(f"PASS  {label}")
 

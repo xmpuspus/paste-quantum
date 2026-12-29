@@ -19,7 +19,7 @@ version() { sed -n 's/^# ---- paste-quantum \([0-9.]*\).*/\1/p' "$1"; }
 same='' sums=
 if [ "${1:-}" = --sums ]; then sums=yes; shift; fi
 if [ "${1:-}" = --same ]; then same=yes; shift; fi
-[ $# -gt 0 ] || [ -n "$same" ] || set -- --help
+[ $# -gt 0 ] || [ -n "$same$sums" ] || set -- --help
 case ${1:-} in -h|--help) sed -n '2,9s/^# \{0,1\}//p' "$0"; exit 0;; '') die "Say which script, for example install.sh.";; -*) die "There is no option $1.";; esac
 [ $# -le "$([ -n "$same" ] && echo 1 || echo 2)" ] || die "There are too many words. Put two keys into one pair of quotes: \"KEY1 KEY2\""
 script=$1
@@ -30,9 +30,14 @@ ends=$(grep -c '^# ---- end of paste-quantum' "$script" || true)
 [ "$starts$ends" = 00 ] || { [ "$starts$ends" = 11 ] && whole "$script"; } ||
   die "The marker lines of the check in $script are damaged. Remove the old check by hand first."
 
-if [ "$starts" = 1 ] && block "$script" | grep -q '^# ---- signed list ----$'; then sums=yes; fi
+markers() { awk '/^# ---- signed list ----$/ {printf "A"} /^# ---- end signed list ----$/ {printf "B"}'; }
+case $(block "$script" | markers) in
+  AB) sums=yes;;
+  '') ;;
+  *) die "The signed list markers are damaged. Your script is unchanged.";;
+esac
 if [ -n "$sums" ]; then
-  grep -q '^# ---- end signed list ----$' "$here/sums.sh" || die "Get sums.sh next to add.sh first."
+  [ "$(markers <"$here/sums.sh")" = AB ] || die "Get sums.sh next to add.sh first."
 fi
 current() {
   if [ -z "$sums" ]; then block "$here/check.sh"; return; fi

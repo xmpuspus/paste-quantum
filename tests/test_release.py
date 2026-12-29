@@ -38,7 +38,8 @@ class Release(unittest.TestCase):
         self.sign(self.entry)
         self.call(*check, "SHA256SUMS-1", "app")
         self.call(*check, "SHA256SUMS-2", "app", code=1)
-        self.call(*check, "SHA256SUMS-1", "app", "missing", code=1)
+        self.sign(self.entry + self.entry.replace("app", "missing"))
+        self.assertIn("missing file missing", self.call(*check, "SHA256SUMS-1", "app", "missing", code=1).stderr)
         self.call(*check, "SHA256SUMS-1", code=2)
         for text in (self.entry * 2, self.entry.replace("app", "app2"), self.entry.replace("  ", " ?"), "0" * 64 + "  app\n"):
             self.sign(text)
@@ -58,7 +59,14 @@ class Release(unittest.TestCase):
         self.call(*add, script)
         self.call(*add, "--same", script)
         self.call("sh", script)
-        script.write_text(script.read_text().replace("pq_sums()", "edited()"))
+        self.call(*add, "--sums", code=2)
+        original = script.read_text()
+        for part in ("# ---- signed list ----", "# ---- end signed list ----"):
+            damaged = original.replace(part, "# missing")
+            script.write_text(damaged)
+            self.call(*add, script, code=2)
+            self.assertEqual(script.read_text(), damaged)
+        script.write_text(original.replace("pq_sums()", "edited()"))
         self.call(*add, "--same", script, code=1)
 
     def test_archive_and_signed_list(self):
@@ -93,9 +101,12 @@ class Release(unittest.TestCase):
             "TINYCAT_BIN",
             "tinycat",
         ]
-        self.assertIn("PASS", self.call(*command).stdout)
+        self.assertEqual(self.call(*command).stdout.count("PASS"), 8)
         self.assertEqual(script.read_bytes(), before)
         script.write_text(script.read_text().replace('echo "Downloading $name"', 'rm -f "$bin/tinycat"'))
         self.assertIn("previous", self.call(*command, code=1).stderr)
+        script.write_text(before.decode().replace('echo "Downloading $name"', '[ ! -f "$bin/tinycat" ] || exit 1'))
+        self.assertIn("upgrade", self.call(*command, code=1).stderr)
         shutil.copy(REPO / "example/install-without-check.sh", script)
+        self.call("sh", REPO / "add.sh", script, self.key)
         self.call(*command, code=1)
