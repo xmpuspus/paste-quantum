@@ -36,7 +36,7 @@ Download the file, list and signature into a private folder. Keep their original
 pq_sums "$PQ_OWNER" "$folder/$list" "$list" "$folder/$name" || exit 1
 ```
 
-[The archive example](../example/from-list.sh) shows the whole script before you run `add.sh --sums`. Later, `add.sh install.sh` keeps the helper. `add.sh --same install.sh` checks the copy. It cannot tell if you call it.
+[The archive example](../example/from-list.sh) shows the installer before you run `add.sh --sums`. Later, `add.sh install.sh` keeps the helper. `add.sh --same install.sh` compares the pasted code. The installer still needs a call to the helper.
 
 ## Test your installer in CI
 
@@ -59,7 +59,7 @@ python3 rehearse.py "$work/install.sh" "$work/app.tar.gz" APP_URL APP_BIN app --
 
 The test runs each case for a fresh install and an upgrade. First the right bytes must reach the install folder. Then a changed download, a missing signature and a different signed name must each fail. An upgrade must leave the old file intact. A failed first install must leave the target file absent.
 
-The test starts a fresh install without a bin folder. It checks the bytes, exit code and execute permission of the command. For upgrades, it installs a small script that prints `0.0.0`. A failed upgrade must leave that script intact and executable. Use a separate test if your installer needs a real older version.
+The test starts a fresh install without a bin folder. It checks the installed bytes, exit code and executable bit. For upgrades, it installs a small script that prints `0.0.0`. A failed upgrade must leave that script intact and executable. Use a separate test if your installer needs a real older version.
 
 Keep `add.sh` and `sums.sh` from the same release. The updater checks the exact list helper before it copies it.
 
@@ -71,7 +71,7 @@ For a regular gzip archive, the test changes one byte of the header timestamp. T
 
 For a direct download, use `--changed other-build` alone. The test signs the alternate download and compares the installed bytes with the file you named. Use only a trusted test file for this step.
 
-Use `--signed-name v1/tinycat-1.0.0` if the installer expects a version in the signed name. The test cannot prove that the script never opened a file before checking it.
+If the installer expects a version in the signed name, use `--signed-name v1/tinycat-1.0.0`. The test checks the files left behind. Inspect the installer to check when it first opens the download.
 
 ## Approve tools for an internal mirror
 
@@ -83,4 +83,4 @@ gh attestation verify "$archive" --repo astral-sh/uv --source-ref "refs/tags/$ve
 
 Review the result and keep the upstream evidence. Sign a versioned list of the approved files in a separate job. Publish the files, list and signature on your mirror. Put the team public key and the expected list name in a trusted installer. Use the same check on an offline copy.
 
-Your signature records team approval. It cannot prove that upstream signed those files or that they are safe. A server that chooses the version can offer an old signed release.
+Your signature records team approval. Check upstream provenance and file safety separately. A server that chooses the version can offer an old signed release.

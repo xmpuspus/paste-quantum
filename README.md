@@ -2,65 +2,74 @@
 
 ## Can you trust this download?
 
-**Someone added one byte to a copy of uv. Would your installer still run it?**
+Paste checks a download against a Minisign 2 signature and a public key you trust. Your installer can reject a changed file before it extracts or runs it. The check runs on macOS and Linux without a Minisign installation. You still decide whether to run the signed software.
 
-Paste checks a download against a signature from a key you trust. Put the check in your install script, before it opens the file. Your users need only a shell and basic tools.
+We downloaded [uv 0.14.0](https://github.com/astral-sh/uv/releases/tag/0.14.0) and [ripgrep 16.0.0](https://github.com/BurntSushi/ripgrep/releases/tag/16.0.0) and checked their published checksums. We signed the list with a temporary key for our local mirror. Neither project signed the demo list.
 
-![A terminal checks uv and ripgrep. Both pass. The user adds one byte to uv and checks again. Only uv fails.](assets/hero.gif)
+![Paste accepts both archives. After we append one byte to uv, only ripgrep passes.](assets/hero.gif)
 
-We copied the official [uv 0.14.0](https://github.com/astral-sh/uv/releases/tag/0.14.0) and [ripgrep 16.0.0](https://github.com/BurntSushi/ripgrep/releases/tag/16.0.0) archives into a local mirror. We checked their published checksums and signed the list with a temporary key. Neither project signed it.
+After we appended one byte to uv, Paste rejected that copy and accepted ripgrep.
 
-[Try the demo](#try-it) · [Protect your installer](#you-add-it-in-three-steps) · [Check a release](docs/release.md) · [Understand the limits](#what-the-signature-proves)
+[Check a download](#check-a-download) · [Add the check to an installer](#add-signature-checks-to-an-installer) · [Sign a release](docs/release.md) · [What the signature tells you](#what-the-signature-tells-you)
 
-## Try it
+<a name="try-it"></a>
 
-From a copy of this repo you trust, run the two commands below. The first checks the real [Minisign 2](https://github.com/jedisct1/minisign/releases/tag/2.0.1) archive for your system. The second downloads and runs the checker from `main` on a sample file. Neither command installs the download.
+## Try Paste
+
+Run `sh try.sh` from a trusted checkout. It downloads and runs the checker from `main`, so you must trust that branch. Paste accepts the original and rejects a copy with one letter changed.
+
+Run `sh demo/mirror.sh` with Minisign 2 installed to repeat the uv and ripgrep demo. It downloads both archives into a temporary directory without extracting or running them.
+
+## Check a download
+
+Run these checks from the root of a trusted Paste checkout. This command downloads the [Minisign 2 archive](https://github.com/jedisct1/minisign/releases/tag/2.0.1) for your system. It checks the signature and the SHA-256 value in the script without installing Minisign.
 
 ```sh
 sh tests/get-minisign.sh "$(mktemp -d)" --verify-only
-sh try.sh
 ```
-
-To repeat the recording, install Minisign 2 and run `sh demo/mirror.sh`. The demo downloads both archives and signs a list. It changes only the local uv copy. It never extracts or runs either archive.
 
 ### Check a file you already have
 
-Get the publisher's Minisign 2 public key through a channel you trust. Put the matching `.minisig2` file beside your download.
+Get the publisher's Minisign 2 public key from a source you trust. Set `PUBLIC_KEY` to the encoded key on the second line of `minisign2.pub`. Put `tool-1.4.0.tar.gz.minisig2` next to the archive.
 
 ```sh
 sh check.sh "$PUBLIC_KEY" tool-1.4.0.tar.gz
 ```
 
-| Answer | What it means | What to do |
+| Result | Exit code | What the installer should do |
 |---|---|---|
-| **GOOD** · 0 | The signature matches the key, file and expected name. | Continue with your other checks. |
-| **BAD** · 1 | The signature or file differs from what you expect. | Stop the install. |
-| **STOP** · 2 | Paste lacks the information or tools to decide. | Fix the problem and try again. |
+| GOOD | 0 | The signature matches the key, file and expected name. Keep your installer’s other checks in place. |
+| BAD | 1 | The file, name or signature doesn't match. Stop the install. |
+| STOP | 2 | Paste couldn't complete the check. Fix the reported error and retry. |
 
-The result goes to standard error. In a script, continue only after exit code 0.
+Paste writes the result to standard error. Continue only on exit code 0.
 
-## You add it in three steps
+<a name="you-add-it-in-three-steps"></a>
 
-### 1. Create your signing key
+## Add signature checks to an installer
 
-Run this once on the machine where you sign releases. Use [Minisign 2](https://github.com/jedisct1/minisign/releases) or newer.
+<a name="1-create-your-signing-key"></a>
+
+### 1. Create a signing key
+
+Run [Minisign 2](https://github.com/jedisct1/minisign/releases) or newer on the machine you use to sign releases.
 
 ```sh
 minisign -G
 ```
 
-Back up the secret key and its password separately. Keep both out of your repo. Give users the public key in `minisign2.pub`.
+Back up the secret key and password separately. Keep both out of the repository. Save the public key as `minisign2.pub` and share it with your users.
 
-### 2. Check the download before you open it
+<a name="2-check-the-download-before-you-open-it"></a>
+
+### 2. Check the file before extraction
 
 ```sh
 git clone https://github.com/xmpuspus/paste-quantum
 sh paste-quantum/add.sh path/to/your/install.sh minisign2.pub
 ```
 
-This adds your public key and 114 lines of shell code.
-
-Call the check before you extract or replace the file. Use a private temporary folder.
+The script adds your public key and 114 lines of shell code to the installer. Download the file to a private temporary directory. Call `pq_check` before you extract it or replace an installed file.
 
 ```sh
 curl -fsSL "$url" -o "$file" || exit 1
@@ -68,13 +77,17 @@ curl -fsSL "$url" -o "$file" || exit 1
   pq_check "$PQ_OWNER" "$file" "$file.minisig2" "${url##*/}"; } || { rm -f "$file"; exit 1; }
 ```
 
-Here `$url` ends in the expected file name. The last argument checks the file name, including the version. Keep the check in the main script. Inside a pipeline or subshell, `exit` can leave the rest of your installer running.
+Choose the version independently of the download server. Set `$url` to end in the exact signed filename, including the version. Omit query strings and fragments. The last argument to `pq_check` checks that filename. If the download server chooses the version, an older signed file can pass.
 
-Compare the [original installer](example/install-without-check.sh) with the [working example](example/install.sh). For wget, archives and build jobs, use the [recipes](docs/recipes.md).
+Keep the check in the main script. An `exit` inside a pipeline or subshell can leave the installer running.
 
-### 3. Sign the files you ship
+Compare the [original installer](example/install-without-check.sh) with the [installer that checks the signature](example/install.sh). The [recipes](docs/recipes.md) cover wget, archives and CI.
 
-Check the build output first. Include the project, version and platform in each file name.
+<a name="3-sign-the-files-you-ship"></a>
+
+### 3. Sign the release files
+
+Check the build output. Include the project, version and platform in each filename.
 
 ```sh
 minisign -Sm myapp-1.0.0-linux.tar.gz myapp-1.0.0-mac.tar.gz
@@ -84,19 +97,24 @@ Upload each file and its `.minisig2` signature to the draft. Publish them togeth
 
 ![A maintainer creates a key, adds the check to an installer and signs a file.](assets/steps.gif)
 
-## What happens if an update fails?
+<a name="what-happens-if-an-update-fails"></a>
 
-Try a fresh install and an upgrade in a disposable job with Python 3.9 or newer and Minisign 2.
+## Test fresh installs and upgrades
+
+Use a disposable CI job with Python 3.9 or newer and Minisign 2. The test runs your installer with your permissions. Use a trusted installer and keep release credentials out of the job.
 
 ```sh
 python3 rehearse.py example/install.sh example/release/tinycat-1.0.0 TINYCAT_URL TINYCAT_BIN tinycat
 ```
 
-The rehearsal runs a copy of the installer against local downloads. A good file must install. A changed file, a missing signature and a different signed name must all fail. After a failed upgrade, the old file must stay intact and executable.
+The test runs a copy of your installer against local downloads. It checks the same four cases for fresh installs and upgrades.
 
-Use only installers you trust. The rehearsal runs them with your permissions. Keep release credentials out of the job.
+- The original signed file must install.
+- A changed file, a file without a signature and a file with a different signed name must each fail.
 
-| If you need to… | Start here |
+After a failed upgrade, the test checks that the earlier file remains executable and its contents match the original.
+
+| Task | Instructions |
 |---|---|
 | Sign a release for several platforms | [Sign one list and check every file](docs/release.md#sign-one-list-for-several-platforms) |
 | Approve tools for your team | [Set up a mirror](docs/release.md#approve-tools-for-an-internal-mirror) |
@@ -104,24 +122,32 @@ Use only installers you trust. The rehearsal runs them with your permissions. Ke
 | Update an existing check | Run `sh add.sh path/to/install.sh`. Use `--same` to compare the copies. |
 | Replace a signing key | [Plan the change](docs/companies.md#you-can-change-a-key-without-breaking-installs) |
 
-## What the signature proves
+<a name="what-the-signature-proves"></a>
 
-A checksum next to a download can change with it. A signed checksum list lets you check the files with a public key you already have.
+## What the signature tells you
 
-That trust starts with the key and the installer. If someone can replace both the file and your installer, they can remove the check. A stolen signing key also breaks that trust. A valid signature alone cannot tell you whether the software is safe or current. Choose the version independently.
+If someone replaces a download, they can replace a checksum on the same page. A signed list lets you check both against a public key you already trust.
 
-The demo checks a mirror's approval. A publisher's signature answers a different question. For a real example, [Peek](https://github.com/xmpuspus/peek-quantum/blob/main/docs/upgrade.md) signs one list for its shell script and desktop bundle.
+A valid signature tells you the file matches what the key holder signed. You still need to choose the version and decide whether the software is safe to run. Anyone who controls your installer can remove the check. Anyone who controls the signing key can sign a replacement.
 
-### Why post-quantum signatures?
+[Peek Quantum](https://github.com/xmpuspus/peek-quantum/blob/main/docs/upgrade.md) publishes a signed list for its shell script and desktop bundle. You can check both files with Paste.
 
-Minisign 2 uses a signature designed to withstand future quantum computers. The shell check uses tools such as `awk` and `sha256sum` or `shasum`. Users can check files offline on macOS and Linux. [See how a signature works](docs/how-it-works.md).
+<a name="why-post-quantum-signatures"></a>
+
+### What a quantum computer can break
+
+A sufficiently powerful quantum computer can break signature schemes such as RSA and ECDSA. A forged signature could make an installer accept a replacement file under the publisher's public key.
+
+Minisign 2 uses [SLH-DSA](https://csrc.nist.gov/pubs/fips/205/final), a signature scheme that relies on hash functions. NIST standardized it for post-quantum signatures. [NIST explains the limits of current quantum computers](https://www.nist.gov/cybersecurity-and-privacy/what-post-quantum-cryptography).
+
+Paste checks signatures offline with `awk` and either `sha256sum` or `shasum`. [How the signature check works](docs/how-it-works.md).
 
 ![A small Linux container checks a real file and rejects a changed copy with networking off.](assets/empty-box.gif)
 
 ### How we checked Paste
 
-Our tests include 136 official [NIST](https://csrc.nist.gov/pubs/fips/205/final) cases for this signature type. We also compare answers with OpenSSL and Minisign. Run `python3 -m unittest` or read the [test guide](tests/README.md).
+We use [136 NIST test cases](tests/test_nist.py) with a copy of the checker adapted for NIST’s message format. Separate tests compare results with OpenSSL and check files signed by Minisign. Run `python3 -m unittest` or read the [test guide](tests/README.md).
 
-NIST has not approved this project. An independent cryptographer has not reviewed it yet. Keep your existing checks and [report a problem privately](SECURITY.md).
+NIST has not approved Paste. An independent cryptographer has yet to review it. Keep your existing checks and [report a problem privately](SECURITY.md).
 
 [40 installer scripts we studied](docs/survey.md) · [20 incidents and where a signature could help](docs/attacks.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)

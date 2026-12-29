@@ -1,38 +1,37 @@
-# Security
+# Report an incorrect signature check
 
-If you find a way to make `check.sh` print GOOD for a file that the owner did not sign, report it in private first. Use **Report a vulnerability** on the [Security tab](https://github.com/xmpuspus/paste-quantum/security).
+If Paste returns GOOD for a file the key holder didn't sign, report it privately. Select **Report a vulnerability** on the [Security tab](https://github.com/xmpuspus/paste-quantum/security).
 
-Send the file, the signature, the public key, your system and your shell. A command that shows the problem is best.
+Include the file, signature, public key, operating system, shell and command that produced the result. Never send a private key. Open a regular issue for other problems.
 
-For anything else, open a normal issue.
+## Install only on exit code 0
 
-## What the check promises
+`pq_check` returns 0 when a trusted key signed the file and its expected name. BAD returns 1. STOP returns 2. An interrupted check can return another code. Stop the installer on any nonzero exit.
 
-`pq_check` returns 0 only when a key in your list signed this file with this name. It returns 1 for BAD and 2 for STOP. If the system ends the check early, it returns another number. An install script must use the file only after a 0.
+## What the installer must trust
 
-## Who can still get around it
-
-| Attacker | Result |
+| If someone can change… | Effect |
 |---|---|
-| Can swap files on the release page, on a mirror or on the way | The check stops the fake |
-| Can also change your install script | They can remove the check |
-| Has a secret key from your list | The check says GOOD to what they sign |
-| Decides which version your script asks for | They can offer an old release that you signed |
-| Can already run programs as the user | They can replace `awk` or `sha256sum`, and they do not need a fake download |
+| The download on a release page, mirror or network | Paste rejects a replacement that lacks a matching signature. |
+| The installer | They can remove the check or replace the public key. |
+| The files a trusted key signs | Paste accepts files signed with that key, even if someone stole it. |
+| The requested version | They can supply an older signed release. |
+| Programs that run as the installing user | They can replace tools such as `awk` or `sha256sum`. |
 
-## What it is built on
+## Signature format and review status
 
-- The signature is SLH-DSA-SHA2-128s from [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final). NIST puts it in security category 1.
-- [minisign](https://github.com/jedisct1/minisign) 2 makes the keys and the signatures. This project does not contain its own signing code.
-- minisign signs the SHA-256 fingerprint of the file, and a comment that holds the file name. So the check also relies on this: nobody can make two files with the same fingerprint.
-- The check does not use a secret, so its running time cannot leak one.
-- A cryptographer has not reviewed it yet.
-- It is not a FIPS-validated module, and it is not on the NSA's CNSA 2.0 list. [The page for companies](docs/companies.md) has more.
+Paste checks SLH-DSA-SHA2-128s signatures as defined in [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final). NIST places this parameter set in security category 1.
 
-## Sign in a folder that only you can change
+[Minisign 2](https://github.com/jedisct1/minisign) generates keys and signs files. It signs the SHA-256 digest and a comment that includes the filename. The check depends on SHA-256 collision resistance. Paste uses only public inputs, so the timing of the check cannot reveal a signing key.
 
-minisign writes `FILE.minisig2` next to your file. If somebody put a link with that name there, minisign follows it and can overwrite another file, such as your secret key. We saw this with version 2.0.1. So do not sign in a shared folder, or in a folder that you unpacked from somebody else.
+An independent cryptographer has yet to review Paste. Paste is not a FIPS-validated module. It does not appear on the NSA's CNSA 2.0 list. See [deployment considerations](docs/companies.md).
 
-## Which versions get fixes
+## Sign releases in a private directory
 
-We fix the newest version only. To renew the check in your script, run `sh paste-quantum/add.sh install.sh` with the newest version.
+Minisign writes `FILE.minisig2` next to the file. In our test, Minisign 2.0.1 followed an existing symlink at that path. It can overwrite the target, including a private key.
+
+Use a directory that only you can change. Avoid shared directories and directories from someone else's archive.
+
+## Supported versions
+
+Only the latest release receives fixes. From that checkout, run `sh add.sh path/to/install.sh` to update the check in your installer.
