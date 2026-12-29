@@ -39,13 +39,14 @@ case $found in
 esac
 if [ -n "$sums" ]; then
   [ "$(markers <"$here/sums.sh")" = AB ] || die "Get sums.sh next to add.sh first."
-  sed -n '/^# ---- signed list ----$/,/^# ---- end signed list ----$/p' "$here/sums.sh" |
-    grep -q '^pq_sums() (' || die "The helper is missing from sums.sh. Your script is unchanged."
+  helper=$(sed -n '/^# ---- signed list ----$/,/^# ---- end signed list ----$/p' "$here/sums.sh") || die "Cannot read sums.sh."
+  printf '%s\n' "$helper" | grep -q '^pq_sums() (' || die "The helper is missing from sums.sh. Your script is unchanged."
+  printf '%s\n' "$helper" | sh -n 2>/dev/null || die "The shell cannot read the helper in sums.sh. Your script is unchanged."
 fi
 current() {
   if [ -z "$sums" ]; then block "$here/check.sh"; return; fi
   block "$here/check.sh" | sed '$d'
-  sed -n '/^# ---- signed list ----$/,/^# ---- end signed list ----$/p' "$here/sums.sh"
+  printf '%s\n' "$helper"
   block "$here/check.sh" | tail -n 1
 }
 

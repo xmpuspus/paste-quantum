@@ -34,6 +34,37 @@ class Release(unittest.TestCase):
         (self.root / "SHA256SUMS-1").write_text(text)
         self.call(MINISIGN, "-S", "-W", "-s", "key.sec", "-m", "SHA256SUMS-1")
 
+    def test_helper_syntax(self):
+        script = self.root / "install.sh"
+        original = "#!/bin/sh\necho hi\n"
+        script.write_text(original)
+        for tool in ("add.sh", "check.sh"):
+            shutil.copy(REPO / tool, self.root)
+        helper = (REPO / "sums.sh").read_text().replace("\n)\n# ---- end", "\n# ---- end")
+        (self.root / "sums.sh").write_text(helper)
+        self.call("sh", "add.sh", "--sums", script, self.key, code=2)
+        self.assertEqual(script.read_text(), original)
+
+    def test_owner_line(self):
+        from rehearse import replace_owner
+
+        for line in (b'  PQ_OWNER="abc"  # release', b"\tPQ_OWNER=abc", b"PQ_OWNER='abc'"):
+            self.assertEqual(replace_owner(line, "DEF").strip(), b'PQ_OWNER="DEF"')
+        for line in (b'PQ_OWNER="abc"#tail', b"PQ_OWNER=abc\n  PQ_OWNER=other", b"PQ_OWNER=abc OTHER=2"):
+            with self.assertRaises(SystemExit):
+                replace_owner(line, "DEF")
+
+    def test_changed_archive_still_opens(self):
+        import gzip
+
+        from rehearse import changed_download
+
+        data = gzip.compress(b"payload")
+        other = changed_download(data)
+        self.assertNotEqual(data, other)
+        self.assertEqual(gzip.decompress(other), b"payload")
+        self.assertNotEqual(changed_download(b"plain"), b"plain")
+
     def test_draft(self):
         check = ["sh", REPO / "sums.sh", self.key, "SHA256SUMS-1"]
         self.sign(self.entry)
@@ -53,6 +84,14 @@ class Release(unittest.TestCase):
             self.sign(text)
             self.call(*check, "SHA256SUMS-1", "app", code=1)
         self.sign(self.entry)
+        blocked = self.root / "blocked"
+        blocked.mkdir()
+        blocked.chmod(0)
+        try:
+            if not os.access(blocked, os.X_OK):
+                self.assertIn("cannot access", self.call(*check, "SHA256SUMS-1", "blocked/app", code=2).stderr)
+        finally:
+            blocked.chmod(0o700)
         (self.root / "app").write_bytes(b"changed")
         self.call(*check, "SHA256SUMS-1", "app", code=1)
         (self.root / "SHA256SUMS-1.minisig2").unlink()
@@ -108,6 +147,34 @@ class Release(unittest.TestCase):
             "app",
         )
 
+    def test_archive_needs_regular_file(self):
+        script = self.root / "install.sh"
+        shutil.copy(REPO / "example/from-list.sh", script)
+        self.call("sh", REPO / "add.sh", "--sums", script, self.key)
+        folder = self.root / "bin"
+        folder.mkdir()
+        command = ["env", f"APP_URL={self.root.as_uri()}", f"APP_BIN={folder}", "sh", script]
+        for kind in ("destination", "directory", "link"):
+            with self.subTest(kind=kind):
+                app = self.root / "app"
+                if kind == "destination":
+                    (folder / "app").mkdir()
+                elif kind == "directory":
+                    (folder / "app").rmdir()
+                    app.unlink()
+                    app.mkdir()
+                else:
+                    app.rmdir()
+                    app.symlink_to(script)
+                self.call("tar", "-czf", "app.tar.gz", "app")
+                digest = hashlib.sha256((self.root / "app.tar.gz").read_bytes()).hexdigest()
+                self.sign(f"{digest}  app.tar.gz\n")
+                self.call(*command, code=1)
+                if kind == "destination":
+                    self.assertEqual(list((folder / "app").iterdir()), [])
+                else:
+                    self.assertEqual(list(folder.iterdir()), [])
+
     def test_rehearsal(self):
         script = self.root / "install.sh"
         shutil.copy(REPO / "example/install.sh", script)
@@ -123,6 +190,13 @@ class Release(unittest.TestCase):
         ]
         self.assertEqual(self.call(*command).stdout.count("PASS"), 8)
         self.assertEqual(script.read_bytes(), before)
+        alternate = self.root / "alternate"
+        alternate.write_bytes(b"another build")
+        script.write_text(before.decode().replace("#!/bin/sh", "#!/bin/sh -e\nfalse", 1))
+        self.assertIn("FAIL", self.call(*command, "--direct", code=1).stderr)
+        script.write_bytes(before)
+        self.call(*command, "--changed", alternate, "--direct")
+        self.assertIn("different download", self.call(*command, "--changed", command[3], code=1).stderr)
         probe = '[ ! -x "$bin/tinycat" ] || "$bin/tinycat" --version >/dev/null'
         script.write_text(before.decode().replace('echo "Downloading $name"', probe))
         self.call(*command)

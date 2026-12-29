@@ -59,7 +59,11 @@ The test runs each case for a fresh install and an upgrade. First the right byte
 
 The test starts a fresh install without a bin folder. It checks the bytes, exit code and execute permission of the command. For upgrades, it installs a small script that prints `0.0.0`. A failed upgrade must leave that script intact and executable. Use a separate test if your installer needs a real older version.
 
-Keep the `PQ_OWNER` assignment on its own line. The test accepts exit codes 1 through 125 for a refused download.
+Keep the `PQ_OWNER` assignment on its own line. Put a space before a comment. The test accepts exit codes 1 through 125 for a refused download.
+
+The default command is `sh install.sh`. Add `--direct` to run the test copy with the interpreter and flags from its first line.
+
+For a regular gzip archive, the test changes one byte of the header timestamp. The archive still opens. For another format or a gzip header with a checksum, the test appends bytes. Supply `--changed other.tar.gz` to test a second valid archive instead. This lets you check that the installer refuses a different build that would unpack successfully.
 
 Use `--signed-name v1/tinycat-1.0.0` if the installer expects a version in the signed name. The test cannot prove that the script never opened a file before checking it.
 

@@ -19,7 +19,8 @@ for f in "$name" "$name.minisig2"; do
   curl -fsSL --retry 3 "https://github.com/jedisct1/minisign/releases/download/$version/$f" -o "$f"
 done
 sh "$here/../check.sh" "$owner" "$name"
-got=$(shasum -a 256 "$name" | cut -c1-64)
+if command -v sha256sum >/dev/null 2>&1; then got=$(sha256sum <"$name"); else got=$(shasum -a 256 <"$name"); fi
+got=${got%% *}
 [ "$got" = "$sha" ] || { echo "The checksum of $name is $got." >&2; exit 1; }
 if [ "${2:-}" = --verify-only ]; then echo "Verified $name without opening it."; exit 0; fi
 case $name in
