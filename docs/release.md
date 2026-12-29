@@ -55,7 +55,9 @@ tar -czf "$work/app.tar.gz" -C "$work" app
 python3 rehearse.py "$work/install.sh" "$work/app.tar.gz" APP_URL APP_BIN app --expected "$work/app" --list SHA256SUMS-1
 ```
 
-The test runs each case for a fresh install and an upgrade. First the right bytes must reach the install folder. Then a changed download, a missing signature and a different signed name must each fail. The installer must leave the old file intact or the new folder empty. The test checks bytes and exit codes. It cannot prove that the script never opened a file before checking it.
+The test runs each case for a fresh install and an upgrade. First the right bytes must reach the install folder. Then a changed download, a missing signature and a different signed name must each fail. An upgrade must leave the old file intact. A failed first install must leave the target file absent.
+
+The test checks bytes and exit codes. It cannot prove that the script never opened a file before checking it.
 
 ## Approve tools for an internal mirror
 
