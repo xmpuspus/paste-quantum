@@ -16,12 +16,11 @@ The checker is free, MIT-licensed and small enough to read in one sitting.
 
 ## The signature follows FIPS 205
 
-The signature uses SLH-DSA-SHA2-128s from [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final), a NIST standard. It is in security category 1, the lowest of the five. NIST lists it as a post-quantum signature and has set no end date for its use ([IR 8547](https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf), October 2026).
-
+The signature uses SLH-DSA-SHA2-128s from [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final), a NIST standard. It is in security category 1, the lowest of the five. NIST lists it as a post-quantum signature and does not specify an end date for its use ([IR 8547](https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf), October 2026).
 
 | Claim | Why it is wrong |
 |---|---|
-| "FIPS 140-3 validated" | The script has no FIPS 140-3 validation. The project ran the NIST test cases independently. |
+| "FIPS 140-3 validated" | The script lacks FIPS 140-3 validation. The project ran the NIST test cases independently. |
 | "CNSA 2.0 compliant" | The [NSA's list](https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0_FAQ_.PDF) does not include SLH-DSA. |
 | "Follows BSI TR-02102-1" | The [German agency](https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-1.pdf) recommends categories 3 and 5 for this signature. |
 | "Follows ANSSI" | The French agency asks for the highest level possible. |
