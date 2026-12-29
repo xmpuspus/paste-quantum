@@ -1,8 +1,11 @@
 # Changelog
 
-## After 0.2.1
+## 0.3.0
 
-The check itself is the same, so your copies stay valid.
+- Run `python3 rehearse.py` to test a copy of your installer with a temporary key and local downloads.
+- Use `sh add.sh --sums` for a signed checksum list. Use `sh sums.sh` to check the files in a draft before publication.
+- You can check a real Minisign download without opening it. See the [release guide](docs/release.md).
+- The default check has a new version label. Your public keys and signatures still work.
 
 - `add.sh` reminds you if a check in your script does not have an `exit` after it.
 

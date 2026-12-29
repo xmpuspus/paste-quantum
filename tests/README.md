@@ -22,6 +22,7 @@ sh tests/small.sh
 
 | File | What it proves |
 |---|---|
+| `test_release.py` | Check a release list and test a plain install and a tar archive with a temporary signing key. |
 | `test_check.py` | Changed files, changed signatures, wrong keys and old releases with a new name all get BAD. If something is missing or broken, the answer is STOP. The check also works when you paste it into your own script. |
 | `test_nist.py` | The math is right. NIST, the US standards office that published this type of signature, also publishes 136 test signatures with the right answer for each one. We accept and refuse the same ones. In 24 cases, the signature has the wrong size, so we say STOP before any math. The cases run through a copy of `check.sh` with one changed line, because NIST signs plain messages and minisign signs a fingerprint. |
 | `test_openssl.py` | OpenSSL agrees with us on the math and on that one line. It signs random files, and then both tools check the same good and broken copies. This one needs OpenSSL 3.5 or newer, and is skipped without it. |

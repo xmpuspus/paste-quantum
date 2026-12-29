@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: shellcheck -s sh check.sh add.sh try.sh example/install.sh tests/get-minisign.sh
+      - run: shellcheck -s sh check.sh add.sh sums.sh try.sh example/install.sh example/from-list.sh tests/get-minisign.sh
 
   # Small systems without Python. Each one brings its own awk: busybox awk twice, then mawk, then gawk.
   small:

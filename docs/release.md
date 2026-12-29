@@ -1,0 +1,70 @@
+# Check a release before you publish it
+
+## Sign one list for several platforms
+
+In a private build folder, start with files you trust. Check the build output before signing. Put the version into the list name and pin that name in your installer.
+
+```sh
+shasum -a 256 app-linux app-mac > SHA256SUMS-1
+minisign -Sm SHA256SUMS-1
+```
+
+[GoReleaser](recipes.md#you-release-with-goreleaser) can sign its own list. Use lowercase SHA-256, two spaces or a space and a star, then a file name. The check accepts letters, digits, plus, `_`, dots and hyphens. A name cannot start with a dot or hyphen. Use one entry per file. A duplicate or malformed line fails the check.
+
+Download your draft into a fresh folder. Get the public key from a trusted copy. Pass the expected files from your release plan, including each platform. A wildcard can miss a file that you forgot to upload.
+
+```sh
+key=$(sed -n 2p /trusted/minisign2.pub)
+sh /trusted/paste-quantum/sums.sh "$key" SHA256SUMS-1 SHA256SUMS-1 app-linux app-mac
+```
+
+The first list argument is the local path. The second is the signed name you expect. Keep the signature next to the list with the suffix `.minisig2`.
+
+The command checks the signature once and reports each requested file. A missing or different file fails the job. It ignores extra files in the folder. Use files only after exit 0.
+
+## Put the check into an installer
+
+```sh
+sh add.sh --sums install.sh minisign2.pub
+```
+
+Download the file, list and signature into a private folder. Keep their original names. Run this line before you open the download.
+
+```sh
+pq_sums "$PQ_OWNER" "$folder/$list" "$list" "$folder/$name" || exit 1
+```
+
+[The archive example](../example/from-list.sh) shows the whole script before you run `add.sh --sums`. Later, `add.sh install.sh` keeps the helper. `add.sh --same install.sh` checks the copy. It cannot tell if you call it.
+
+## Test your installer in CI
+
+Use a disposable job without release credentials. Run only a trusted installer. The test starts a local HTTP server and runs a copy of the installer with a temporary public key. It does not isolate the script from your machine. The installer must read the base URL and install folder from two variables and must work without root.
+
+```sh
+python3 rehearse.py example/install.sh example/release/tinycat-1.0.0 TINYCAT_URL TINYCAT_BIN tinycat
+```
+
+Give the script, a small local download, both variable names and the installed file name. For an archive, supply the expected unpacked file. This example uses Python 3.9 or newer and Minisign 2. It needs only a public key to prepare the script.
+
+```sh
+work=$(mktemp -d)
+cp example/from-list.sh "$work/install.sh"
+sh add.sh --sums "$work/install.sh" minisign2.pub
+cp example/release/tinycat-1.0.0 "$work/app"
+tar -czf "$work/app.tar.gz" -C "$work" app
+python3 rehearse.py "$work/install.sh" "$work/app.tar.gz" APP_URL APP_BIN app --expected "$work/app" --list SHA256SUMS-1
+```
+
+First the right bytes must reach the install folder. Then a changed download, a missing signature and a different signed name must each fail and leave the old file intact. The test checks bytes and exit codes. It cannot prove that the script never opened a file before checking it.
+
+## Approve tools for an internal mirror
+
+For a tool such as [uv](https://github.com/astral-sh/uv/releases), check the upstream build with your usual tools. For example, pin the release tag and the source repository when you check its attestation.
+
+```sh
+gh attestation verify "$archive" --repo astral-sh/uv --source-ref "refs/tags/$version"
+```
+
+Review the result and keep the upstream evidence. Sign a versioned list of the approved files in a separate job. Publish the files, list and signature on your mirror. Put the team public key and the expected list name in a trusted installer. Use the same check on an offline copy.
+
+Your signature records team approval. It cannot prove that upstream signed those files or that they are safe. A server that chooses the version can offer an old signed release.

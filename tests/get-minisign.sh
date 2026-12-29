@@ -4,6 +4,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 folder=$1
+case ${2:-} in ""|--verify-only) ;; *) exit 2;; esac
 version=2.0.1
 # The author's key, from https://github.com/jedisct1/minisign/releases/tag/2.0.0
 owner=U0ydTozIP3s57PgrY/1q9ZDA1h28+6Yg2Omth5KCXI18cSA/YcLZe3ks
@@ -20,6 +21,7 @@ done
 sh "$here/../check.sh" "$owner" "$name"
 got=$(shasum -a 256 "$name" | cut -c1-64)
 [ "$got" = "$sha" ] || { echo "The checksum of $name is $got." >&2; exit 1; }
+if [ "${2:-}" = --verify-only ]; then echo "Verified $name without opening it."; exit 0; fi
 case $name in
   *.zip) unzip -qo "$name"; tool=minisign;;
   *) tar -xzf "$name"; tool=minisign-linux/$(uname -m)/minisign;;

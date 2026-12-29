@@ -12,6 +12,24 @@ curl -fsSL https://raw.githubusercontent.com/xmpuspus/paste-quantum/main/try.sh 
 
 ![A real install says GOOD and prints a cat. Then somebody swaps the file on the release page, and the same install says BAD and stops.](assets/hero.gif)
 
+## Try a real release or test your installer
+
+From a trusted copy of this repo, check a Minisign 2 download without running it. The script checks the signature and a pinned checksum.
+
+```sh
+sh tests/get-minisign.sh "$(mktemp -d)" --verify-only
+```
+
+Maintainers can test an installer before a release. With Python 3.9 or newer and Minisign 2, try the example in a disposable job.
+
+```sh
+python3 rehearse.py example/install.sh example/release/tinycat-1.0.0 TINYCAT_URL TINYCAT_BIN tinycat
+```
+
+The test installs the signed file, then checks that three failed installs leave the earlier file in place. It runs the installer, so use only scripts you trust.
+
+For several platforms, [sign one checksum list, check a draft or approve tools for your team](docs/release.md). The optional `sh add.sh --sums` puts the list check into your installer.
+
 ## An attacker swapped a real download in October
 
 OVHcloud, a cloud company, makes a command-line tool. On 19 October 2026, somebody used a stolen account to swap its downloads for a fake. The fake was up for an hour and a half, with about 250 downloads. It was made to steal secrets, such as cloud keys and the saved data of AI coding tools like Cursor and Claude.
