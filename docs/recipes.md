@@ -1,6 +1,6 @@
 # Recipes for scripts, releases, Dockerfiles and CI
 
-Start with the [installer setup in the README](../README.md#add-signature-checks-to-an-installer). Adapt `$url`, `$file` and the other variables to your script.
+Start with the [installer setup in the README](../README.md#add-signature-checks-to-an-installer). Choose the version independently of the download server. Build `$url` from that version and set `$file` to a private path.
 
 ## Your script pipes the download into tar
 

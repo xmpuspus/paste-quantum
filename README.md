@@ -20,7 +20,7 @@ Run `sh demo/mirror.sh` with Minisign 2 installed to repeat the uv and ripgrep d
 
 ## Check a download
 
-This command downloads the [Minisign 2 archive](https://github.com/jedisct1/minisign/releases/tag/2.0.1) for your system. It checks the signature and the SHA-256 value in the script without installing Minisign.
+Run these checks from the root of a trusted Paste checkout. This command downloads the [Minisign 2 archive](https://github.com/jedisct1/minisign/releases/tag/2.0.1) for your system. It checks the signature and the SHA-256 value in the script without installing Minisign.
 
 ```sh
 sh tests/get-minisign.sh "$(mktemp -d)" --verify-only
@@ -28,7 +28,7 @@ sh tests/get-minisign.sh "$(mktemp -d)" --verify-only
 
 ### Check a file you already have
 
-Get the publisher's Minisign 2 public key from a source you trust. Set `PUBLIC_KEY` to the key text. Put `tool-1.4.0.tar.gz.minisig2` next to the archive.
+Get the publisher's Minisign 2 public key from a source you trust. Set `PUBLIC_KEY` to the encoded key on the second line of `minisign2.pub`. Put `tool-1.4.0.tar.gz.minisig2` next to the archive.
 
 ```sh
 sh check.sh "$PUBLIC_KEY" tool-1.4.0.tar.gz
@@ -69,7 +69,7 @@ curl -fsSL "$url" -o "$file" || exit 1
   pq_check "$PQ_OWNER" "$file" "$file.minisig2" "${url##*/}"; } || { rm -f "$file"; exit 1; }
 ```
 
-The last argument to `pq_check` comes from the end of `$url`. Include the version in that filename so an older signed file fails the check.
+The last argument to `pq_check` is the filename from `$url`. Choose the version independently and build `$url` with that version in the filename. If the download server also chooses the version, an older signed file can pass.
 
 Keep the check in the main script. An `exit` inside a pipeline or subshell can leave the installer running.
 

@@ -64,7 +64,7 @@ The second signer runs the following command.
 minisign -Sm myapp-1.0.0 -x myapp-1.0.0.second
 ```
 
-Replace the two lines from the README with this block. The script stops if either signature is missing or invalid.
+Keep the archive download in the README example. Replace only the block that downloads and checks the signature. The script stops if either signature is missing or invalid.
 
 ```sh
 FIRST="THE_FIRST_KEY" SECOND="THE_SECOND_KEY" name=${url##*/}
