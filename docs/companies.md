@@ -54,16 +54,16 @@ Remove the old key from the list. Anyone with that key can sign a file that the 
 Each signer uses a separate key and computer and writes a separate signature file. The first signer runs the following command.
 
 ```sh
-minisign -Sm myapp-1.0.0 -x myapp-1.0.0.first
+minisign -Sm myapp-1.0.0-linux.tar.gz -x myapp-1.0.0-linux.tar.gz.first
 ```
 
 The second signer runs the following command.
 
 ```sh
-minisign -Sm myapp-1.0.0 -x myapp-1.0.0.second
+minisign -Sm myapp-1.0.0-linux.tar.gz -x myapp-1.0.0-linux.tar.gz.second
 ```
 
-Keep the archive download in the README example. Replace only the block that downloads and checks the signature. The script stops if either signature is missing or invalid.
+Publish the archive and both signature files together. Keep the archive download in the README example. Replace only the block that downloads and checks the signature. The script stops if either signature is missing or invalid.
 
 ```sh
 FIRST="THE_FIRST_KEY" SECOND="THE_SECOND_KEY" name=${url##*/}

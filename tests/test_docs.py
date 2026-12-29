@@ -79,7 +79,9 @@ class Docs(unittest.TestCase):
         script.write_text(START % (key or self.key, block()) + text + "\necho installed\n")
         done = subprocess.run(["sh", script], cwd=folder, env=self.env, capture_output=True, text=True, check=False, timeout=60)
         self.said = done.stderr
-        installed = done.stdout.endswith("installed\n")
+        self.install_status = done.returncode
+        self.download = folder / "download"
+        installed = done.stdout.splitlines()[-1:] == ["installed"]
         self.assertEqual(done.returncode == 0, installed, done.stderr)
         return installed
 
@@ -136,7 +138,6 @@ class Docs(unittest.TestCase):
 
     def test_two_people(self):
         first, second, check = commands("companies.md", "Two people can sign the same file")
-        first, second = (sign.replace("myapp-1.0.0", "myapp-1.0.0-linux.tar.gz") for sign in (first, second))
         self.owner(first)
         second_key = self.new_key()
         self.owner(second)
@@ -149,12 +150,16 @@ class Docs(unittest.TestCase):
             kept = (self.web / f"{name}.{other}").read_bytes()
             shutil.copy(self.web / f"{name}.{one}", self.web / f"{name}.{other}")
             self.assertFalse(self.installs(text), one)
+            self.assertEqual(self.install_status, 1)
+            self.assertFalse(self.download.exists())
             self.assertIn("BAD", self.said)
             (self.web / f"{name}.{other}").write_bytes(kept)
             signature = self.web / f"{name}.{one}"
             saved = signature.read_bytes()
             signature.unlink()
             self.assertFalse(self.installs(text), f"missing {one}")
+            self.assertEqual(self.install_status, 1)
+            self.assertFalse(self.download.exists())
             signature.write_bytes(saved)
 
     def test_change_the_key(self):
