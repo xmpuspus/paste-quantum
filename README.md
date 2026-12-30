@@ -16,7 +16,32 @@ After we appended one byte to uv, Paste rejected that copy and accepted ripgrep.
 
 ## Try Paste
 
-Run `sh try.sh` from a trusted checkout. It downloads and runs the checker from `main`, so you must trust that branch. Paste accepts the original and rejects a copy with one letter changed.
+From a trusted checkout, run `sh try.sh`. The demo runs offline and installs nothing.
+
+![Paste accepts the signed program and rejects the copy with one changed letter.](assets/offline.gif)
+
+### First download
+
+Use a trusted [GitHub CLI](https://cli.github.com/) with release and attestation support. This example checks the archive before opening it. It stops on any error.
+
+```sh
+(
+  set -eu
+  cd "$(mktemp -d)"
+  repo=xmpuspus/paste-quantum
+  file=paste-quantum-0.4.0.tar
+  gh release download v0.4.0 --repo "$repo" --pattern "$file"
+  gh release verify-asset v0.4.0 "$file" --repo "$repo"
+  gh attestation verify "$file" --repo "$repo" --source-ref refs/heads/main \
+    --signer-workflow "$repo/.github/workflows/test.yml"
+  tar -xf "$file"
+  cd paste-quantum-0.4.0
+  sh try.sh
+  pwd
+)
+```
+
+The last line shows the new folder. GitHub checks the release and build records. Paste checks the signed example with the key in that archive. [Release files and independent checks](docs/distribution.md).
 
 Run `sh demo/mirror.sh` with Minisign 2 installed to repeat the uv and ripgrep demo. It downloads both archives into a temporary directory without extracting or running them.
 
@@ -65,8 +90,7 @@ Back up the secret key and password separately. Keep both out of the repository.
 ### 2. Check the file before extraction
 
 ```sh
-git clone https://github.com/xmpuspus/paste-quantum
-sh paste-quantum/add.sh path/to/your/install.sh minisign2.pub
+sh add.sh path/to/your/install.sh minisign2.pub
 ```
 
 The script adds your public key and 114 lines of shell code to the installer. Download the file to a private temporary directory. Call `pq_check` before you extract it or replace an installed file.

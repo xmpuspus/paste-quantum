@@ -5,13 +5,13 @@
 set -eu
 cd "$(dirname "$0")/.."
 mkdir -p tmp assets
-[ $# -gt 0 ] || set -- hero steps empty-box
+[ $# -gt 0 ] || set -- offline hero steps empty-box
 for name in "$@"; do
   if [ "$name" = hero ]; then
     sh demo/mirror.sh --record
   else
     vhs "demo/$name.tape" >/dev/null
-    pkill -f 'http.server 8799' || true
+    if [ "$name" = steps ] || [ "$name" = empty-box ]; then pkill -f 'http.server 8799' || true; fi
   fi
   ffmpeg -v error -y -i "tmp/$name.mp4" -vf "fps=12,scale=1100:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64[p];[b][p]paletteuse=dither=none" "tmp/$name.gif"
   if [ "$name" = hero ]; then
@@ -22,4 +22,4 @@ for name in "$@"; do
   gifsicle -O3 --lossy=40 "tmp/$name.gif" -o "assets/$name.gif"
   echo "assets/$name.gif: $(($(wc -c <"assets/$name.gif") / 1024)) KB"
 done
-[ "$*" = hero ] || rm -rf /tmp/pq-demo
+case " $* " in *" steps "*|*" empty-box "*) rm -rf /tmp/pq-demo;; esac
