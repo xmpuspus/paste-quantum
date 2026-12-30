@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '39 4 * * 1'
 
 permissions:
   contents: read
@@ -20,6 +22,7 @@ jobs:
     env:
       # Both systems have OpenSSL 3.5 or newer, and we get minisign below. So both second opinions must run here.
       PQ_NEED_ALL: 1
+      PQ_NEED_FIXTURE: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +37,14 @@ jobs:
           test ! -e "$RUNNER_TEMP/demo/minisign-linux"
           tool=$(sh tests/get-minisign.sh "$RUNNER_TEMP/minisign")
           echo "MINISIGN=$tool" >>"$GITHUB_ENV"
+      - name: Install the pinned fixture compatibility tool
+        if: runner.os == 'Linux'
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/tool.tgz" https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/tool.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/tool.tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" version
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - run: python3 -m unittest -v
 
   lint:
@@ -47,16 +58,100 @@ jobs:
 
   # Small systems without Python. Each one brings its own awk: busybox awk twice, then mawk, then gawk.
   small:
+    name: small (${{ matrix.image }})
     strategy:
       fail-fast: false
       matrix:
-        image: [busybox, alpine, "debian:stable-slim", fedora]
+        include:
+          - image: busybox
+            digest: sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+          - image: alpine
+            digest: sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+          - image: debian:stable-slim
+            digest: sha256:09afc6087a444deec19abd798c3329eb75ced50e45e37455e4fe638ef4bc84db
+          - image: fedora
+            digest: sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
-      IMAGE: ${{ matrix.image }}
+      IMAGE: ${{ github.event_name == 'schedule' && matrix.image || format('{0}@{1}', matrix.image, matrix.digest) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: docker run --rm --network none -v "$PWD:/repo:ro" "$IMAGE" sh /repo/tests/small.sh
+
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: xmpuspus/paste-quantum
+          ref: 6d0c2b58f0cc0f071c8d112378af36f28d38ed17 # v0.3.1
+          path: tmp/previous
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: xmpuspus/peek-quantum
+          ref: fb887c405193d5d001d9d8f7fbb6a518a4463cbf # v0.5.2
+          path: tmp/peek
+          persist-credentials: false
+      - name: Check actual signed Peek releases with both Paste versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for v in 0.5.0 0.5.1 0.5.2; do
+            gh release download "v$v" --repo xmpuspus/peek-quantum --pattern 'peek*' --dir "tmp/$v"
+          done
+          test "$(git rev-parse HEAD)" != "$(git -C tmp/previous rev-parse HEAD)"
+          python3 tests/compat.py --paste tmp/previous --paste . --peek tmp/peek tmp/0.5.{0,1,2} > compatibility.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compatibility
+          path: compatibility.json
+          if-no-files-found: error
+
+  package:
+    needs: [full, lint, small, compatibility]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare two builds and exercise the packaged demo
+        run: |
+          python3 release.py dist
+          python3 release.py repeat
+          diff -r dist repeat
+          mkdir installed
+          tar -xf dist/*.tar -C installed
+          sh installed/paste-quantum-*/try.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: distribution
+          path: dist/
+          if-no-files-found: error
+
+  provenance:
+    needs: package
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: distribution
+          path: dist
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: 'dist/*'
+          create-storage-record: false

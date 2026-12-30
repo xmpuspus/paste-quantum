@@ -1,4 +1,7 @@
 tmp/
+rebuilt/
+dist/
+repeat/
 __pycache__/
 *.pem
 *.key

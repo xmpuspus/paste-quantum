@@ -22,6 +22,8 @@ sh tests/small.sh
 
 | File | Coverage |
 |---|---|
+| `test_distribution.py` | Build twice, try the unpacked demo offline and stop the README example after a failed check. |
+| `test_compat.py` | Rehearse key retirement with disposable keys. The separate `compat.py` command checks actual Peek upgrades. |
 | `test_release.py` | Check a release list and test a plain install and a tar archive with a temporary signing key. |
 | `test_check.py` | Checks BAD for changed files, changed signatures, wrong keys and old releases with new names. Expects STOP for missing or malformed input. Runs the check after pasting it into an installer. |
 | `test_nist.py` | Compares results against 136 NIST signature cases. Of those, 24 have the wrong signature size and get STOP before verification. The test changes one line in a copy of `check.sh` because NIST signs messages and minisign signs a digest. |

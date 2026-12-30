@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Run `sh try.sh` offline from the checkout or the release archive.
+- Check the archive against GitHub's release and build records before extraction.
+- Test the signed Peek upgrades with both versions of Paste. See the release guide.
+- The verifier has a new version label. Existing public keys and signatures still work.
+
 ## 0.3.1
 
 - Test installers with their own shell flags. Try a different archive that still opens.

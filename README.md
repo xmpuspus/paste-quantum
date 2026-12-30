@@ -16,9 +16,38 @@ After we appended one byte to uv, Paste rejected that copy and accepted ripgrep.
 
 ## Try Paste
 
-Run `sh try.sh` from a trusted checkout. It downloads and runs the checker from `main`, so you must trust that branch. Paste accepts the original and rejects a copy with one letter changed.
+From a trusted checkout, run `sh try.sh`. The demo runs offline and installs nothing.
 
-Run `sh demo/mirror.sh` with Minisign 2 installed to repeat the uv and ripgrep demo. It downloads both archives into a temporary directory without extracting or running them.
+![Paste accepts the signed program and rejects the copy with one changed letter.](assets/offline.gif)
+
+### First download
+
+Use a trusted [GitHub CLI](https://cli.github.com/) with release and attestation support. Sign in with `gh auth login` first. This example checks the archive before opening it. It stops on any error.
+
+```sh
+(
+  set -u
+  work=$(mktemp -d) || exit 1
+  unset CDPATH
+  cd "$work" || exit 1
+  repo=xmpuspus/paste-quantum
+  file=paste-quantum-0.4.0.tar
+  gh release download v0.4.0 --repo "$repo" --pattern "$file" || exit 1
+  gh release verify-asset v0.4.0 "$file" --repo "$repo" || exit 1
+  commit=$(gh api "repos/$repo/commits/v0.4.0" --jq .sha) || exit 1
+  test "${#commit}" = 40 || exit 1
+  gh attestation verify "$file" --repo "$repo" --source-digest "$commit" --source-ref refs/heads/main \
+    --limit 1000 --signer-workflow "$repo/.github/workflows/test.yml" || exit 1
+  tar -xf "$file" || exit 1
+  cd paste-quantum-0.4.0 || exit 1
+  sh try.sh || exit 1
+  pwd
+)
+```
+
+The last line shows the new folder. Change into it before using `add.sh`. GitHub checks the release and build records. Paste checks the signed example with the key in that archive. [Release files and independent checks](docs/distribution.md).
+
+From a source checkout, run `sh demo/mirror.sh` with Minisign 2 installed to repeat the uv and ripgrep demo. It downloads both archives into a temporary directory without extracting or running them.
 
 ## Check a download
 
@@ -65,8 +94,7 @@ Back up the secret key and password separately. Keep both out of the repository.
 ### 2. Check the file before extraction
 
 ```sh
-git clone https://github.com/xmpuspus/paste-quantum
-sh paste-quantum/add.sh path/to/your/install.sh minisign2.pub
+sh add.sh path/to/your/install.sh minisign2.pub
 ```
 
 The script adds your public key and 114 lines of shell code to the installer. Download the file to a private temporary directory. Call `pq_check` before you extract it or replace an installed file.

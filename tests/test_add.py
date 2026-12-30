@@ -131,7 +131,7 @@ class Add(Folder):
         script = self.script()
         self.add(script, KEY)
         new = script.read_text()
-        new = new.replace("paste-quantum 0.3.1", "paste-quantum 0.1.0")
+        new = new.replace("paste-quantum 0.4.0", "paste-quantum 0.1.0")
         for line in "PQ_OWNER=%s", 'PQ_OWNER="%s"', "PQ_OWNER='%s' # my key", 'MINE=%s\nPQ_OWNER="$MINE"':
             text = new.replace(f'PQ_OWNER="{KEY}"', line % ("0123456789abcdef" * 4))
             script.write_text(text + '# TODO: use minisig2\necho "Moving to minisig2"\ncurl -fsSL "$url.sig" -o "$file.sig"\n')
@@ -313,8 +313,11 @@ class Add(Folder):
                 done = self.add(self.script(PLAIN + recipe), KEY)
                 self.assertEqual((done.returncode, "Does your script stop" in done.stderr), (0, False))
 
-    @unittest.skipUnless(shutil.which("gitleaks"), "gitleaks is not installed")
     def test_secret_scanners_stay_quiet(self):
+        if not shutil.which("gitleaks"):
+            if os.getenv("PQ_NEED_FIXTURE"):
+                self.fail("The Linux fixture check requires gitleaks")
+            self.skipTest("gitleaks is not installed")
         self.add(self.script(), KEY)
         self.assertEqual(subprocess.run(["gitleaks", "dir", self.dir], capture_output=True, check=False).returncode, 0)
 
@@ -465,19 +468,27 @@ class Example(Folder):
 class TryIt(Folder):
     """try.sh is the first thing that a visitor runs, so it must work with the files of this repo."""
 
-    def run_try(self, url):
-        env = {**os.environ, "PQ_TRY_URL": url, "TMPDIR": str(self.dir)}
-        return subprocess.run(["sh"], input=(REPO / "try.sh").read_text(), env=env, capture_output=True, text=True, check=False, timeout=60)
+    def run_try(self, root):
+        # A trusted checkout must work from another directory without curl.
+        curl = self.script('#!/bin/sh\ntouch "$TMPDIR/called"\nexit 99\n', "curl")
+        curl.chmod(0o755)
+        env = {**os.environ, "PATH": f"{self.dir}:{os.environ['PATH']}", "TMPDIR": str(self.dir)}
+        return subprocess.run(["sh", root / "try.sh"], cwd=self.dir, env=env, capture_output=True, text=True, check=False, timeout=60)
 
     def test_both_answers(self):
-        done = self.run_try(f"file://{REPO}".replace(" ", "%20"))
+        done = self.run_try(REPO)
+        self.assertFalse((self.dir / "called").exists())
         self.assertEqual(done.returncode, 0, done.stderr)
         # The answers must be in one stream with the numbered lines, or they show up in the wrong order.
         self.assertEqual(re.findall(r"^(1|2|GOOD|BAD)\b", done.stdout, re.MULTILINE), ["1", "GOOD", "2", "BAD"])
         self.assertIn(f"in {block().count(chr(10)) + 1} lines", done.stdout)
 
     def test_missing_files(self):
-        self.assertNotEqual(self.run_try(f"file://{self.dir}/nothing").returncode, 0)
+        shutil.copy(REPO / "try.sh", self.dir)
+        done = self.run_try(self.dir)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("check.sh", done.stderr)
+        self.assertFalse((self.dir / "called").exists())
 
 
 class Readme(unittest.TestCase):

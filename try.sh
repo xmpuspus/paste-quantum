@@ -1,15 +1,15 @@
 #!/bin/sh
 # See paste-quantum work on your own computer. It installs nothing and removes its files at the end.
-#   curl -fsSL https://raw.githubusercontent.com/xmpuspus/paste-quantum/main/try.sh | sh
+#   sh try.sh    (from a trusted copy)
 set -eu
 
 main() {
-  url=${PQ_TRY_URL:-https://raw.githubusercontent.com/xmpuspus/paste-quantum/main}
+  repo=$(CDPATH='' cd "$(dirname "$0")" && pwd)
   tmp=$(mktemp -d)
   trap 'rm -rf "$tmp"' EXIT
   cd "$tmp"
   for f in check.sh example/install.sh example/release/tinycat-1.0.0 example/release/tinycat-1.0.0.minisig2; do
-    curl -fsSL "$url/$f" -o "${f##*/}"
+    cp "$repo/$f" "${f##*/}"
   done
   owner=$(sed -n 's/^PQ_OWNER="\(.*\)"$/\1/p' install.sh)
 

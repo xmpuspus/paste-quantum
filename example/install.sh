@@ -1,6 +1,6 @@
 #!/bin/sh
 PQ_OWNER="U0ydRlJ3Uy3xJsptM2tr86nOaqWhSI5o4elYp++ejCcWZNd/5ECdRQ8J"
-# ---- paste-quantum 0.3.1 ---- https://github.com/xmpuspus/paste-quantum
+# ---- paste-quantum 0.4.0 ---- https://github.com/xmpuspus/paste-quantum
 # shellcheck disable=SC2015,SC2016,SC2059
 pq_check() (
   say() { if [ -t 2 ] && [ -z "${NO_COLOR:-}" ]; then printf '\033[1;%sm%s\033[0m: %s\n' "$@"; else shift; printf '%s: %s\n' "$@"; fi >&2; }

@@ -1,5 +1,7 @@
 # Check a release before you publish it
 
+For Paste itself, see [the distribution checklist](distribution.md). The instructions below cover the files your own project ships.
+
 ## Sign one list for several platforms
 
 In a private build folder, start with files you trust. Check the build output before signing. Put the version into the list name and pin that name in your installer.
