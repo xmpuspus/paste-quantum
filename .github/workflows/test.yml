@@ -22,6 +22,7 @@ jobs:
     env:
       # Both systems have OpenSSL 3.5 or newer, and we get minisign below. So both second opinions must run here.
       PQ_NEED_ALL: 1
+      PQ_NEED_FIXTURE: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -106,6 +107,7 @@ jobs:
           for v in 0.5.0 0.5.1 0.5.2; do
             gh release download "v$v" --repo xmpuspus/peek-quantum --pattern 'peek*' --dir "tmp/$v"
           done
+          test "$(git rev-parse HEAD)" != "$(git -C tmp/previous rev-parse HEAD)"
           python3 tests/compat.py --paste tmp/previous --paste . --peek tmp/peek tmp/0.5.{0,1,2} > compatibility.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -313,8 +313,11 @@ class Add(Folder):
                 done = self.add(self.script(PLAIN + recipe), KEY)
                 self.assertEqual((done.returncode, "Does your script stop" in done.stderr), (0, False))
 
-    @unittest.skipUnless(shutil.which("gitleaks"), "gitleaks is not installed")
     def test_secret_scanners_stay_quiet(self):
+        if not shutil.which("gitleaks"):
+            if os.getenv("PQ_NEED_FIXTURE"):
+                self.fail("The Linux fixture check requires gitleaks")
+            self.skipTest("gitleaks is not installed")
         self.add(self.script(), KEY)
         self.assertEqual(subprocess.run(["gitleaks", "dir", self.dir], capture_output=True, check=False).returncode, 0)
 
@@ -482,7 +485,10 @@ class TryIt(Folder):
 
     def test_missing_files(self):
         shutil.copy(REPO / "try.sh", self.dir)
-        self.assertNotEqual(self.run_try(self.dir).returncode, 0)
+        done = self.run_try(self.dir)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("check.sh", done.stderr)
+        self.assertFalse((self.dir / "called").exists())
 
 
 class Readme(unittest.TestCase):

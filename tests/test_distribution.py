@@ -3,6 +3,7 @@
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -83,7 +84,7 @@ class Distribution(unittest.TestCase):
                 f"api repos/{repo}/commits/v{version} --jq .sha",
                 (
                     f"attestation verify {archive} --repo {repo} --source-digest {sha} --source-ref refs/heads/main "
-                    f"--signer-workflow {repo}/.github/workflows/test.yml"
+                    f"--limit 1000 --signer-workflow {repo}/.github/workflows/test.yml"
                 ),
             ]
             stub = root / "gh"
@@ -97,6 +98,9 @@ case "$1 $2" in
 esac
 """)
             stub.chmod(0o755)
+            tar = root / "tar"
+            tar.write_text('#!/bin/sh\necho tar >>"$LOG"\nexec "$REAL_TAR" "$@"\n')
+            tar.chmod(0o755)
             for fail, count in (("verify-asset", 2), ("verify", 4), ("download", 1), ("api", 3), ("ok", 4), ("temp", 0)):
                 log = root / fail
                 log.touch()
@@ -108,15 +112,23 @@ esac
                     TMPDIR=tmp,
                     SOURCE=str(root / "dist"),
                     SHA=sha,
+                    REAL_TAR=shutil.which("tar"),
                     CDPATH=tmp,
                 )
                 if not count:
                     stub = root / "mktemp"
                     stub.write_text("#!/bin/sh\nexit 1\n")
                     stub.chmod(0o755)
-                done = subprocess.run(["sh", "-c", commands], env=env, cwd=tmp, capture_output=True, text=True, check=False)
+                done = subprocess.run(
+                    ["sh", "-c", f"if {commands}then exit 0; else exit 1; fi"],
+                    env=env,
+                    cwd=tmp,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
                 self.assertEqual(done.returncode == 0, fail == "ok", done.stderr)
-                self.assertEqual(log.read_text().splitlines(), expected[:count])
+                self.assertEqual(log.read_text().splitlines(), expected[:count] + (["tar"] if fail == "ok" else []))
                 self.assertEqual("GOOD:" in done.stdout, fail == "ok")
                 self.assertEqual("BAD:" in done.stdout, fail == "ok")
 

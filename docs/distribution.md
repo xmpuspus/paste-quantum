@@ -14,11 +14,13 @@ Run this from the trusted release commit with a new output folder. Set `RELEASE`
 
 ```sh
 set -eu
+commit=$(git rev-parse --verify HEAD) || exit 1
+test "${#commit}" = 40 || exit 1
 python3 release.py rebuilt
 for file in rebuilt/*; do
   cmp "$file" "$RELEASE/${file##*/}"
   gh attestation verify "$file" --repo xmpuspus/paste-quantum \
-    --source-ref refs/heads/main --source-digest "$(git rev-parse HEAD)" \
+    --source-ref refs/heads/main --source-digest "$commit" --limit 1000 \
     --signer-workflow xmpuspus/paste-quantum/.github/workflows/test.yml
 done
 ```
@@ -32,7 +34,7 @@ Confirm that GitHub release immutability is on before publishing. Only new relea
 1. Update the version in `check.sh`, the changelog, tests and README. Run `sh example/make.sh`.
 2. Check the PR results for macOS, Linux, small images and Peek compatibility.
 3. After merge, wait for the test workflow on that commit. Download the `distribution` artifact from that run.
-4. Rebuild and compare each file. Check the commit and workflow identity. Put the files in a draft.
+4. Rebuild and compare each file. Check the commit and workflow identity. Create the draft with `gh release create "$tag" --target "$commit" --draft rebuilt/*`. Check the target commit before publication.
 5. Download the draft. Compare the names and bytes with the build. Stop on any difference or incomplete test.
 6. Publish once. Download again and run `gh release verify-asset TAG FILE --repo xmpuspus/paste-quantum` for each file. Try the README instructions.
 

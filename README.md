@@ -26,21 +26,21 @@ Use a trusted [GitHub CLI](https://cli.github.com/) with release and attestation
 
 ```sh
 (
-  set -eu
-  work=$(mktemp -d)
+  set -u
+  work=$(mktemp -d) || exit 1
   unset CDPATH
-  cd "$work"
+  cd "$work" || exit 1
   repo=xmpuspus/paste-quantum
   file=paste-quantum-0.4.0.tar
-  gh release download v0.4.0 --repo "$repo" --pattern "$file"
-  gh release verify-asset v0.4.0 "$file" --repo "$repo"
-  commit=$(gh api "repos/$repo/commits/v0.4.0" --jq .sha)
-  test "${#commit}" = 40
+  gh release download v0.4.0 --repo "$repo" --pattern "$file" || exit 1
+  gh release verify-asset v0.4.0 "$file" --repo "$repo" || exit 1
+  commit=$(gh api "repos/$repo/commits/v0.4.0" --jq .sha) || exit 1
+  test "${#commit}" = 40 || exit 1
   gh attestation verify "$file" --repo "$repo" --source-digest "$commit" --source-ref refs/heads/main \
-    --signer-workflow "$repo/.github/workflows/test.yml"
-  tar -xf "$file"
-  cd paste-quantum-0.4.0
-  sh try.sh
+    --limit 1000 --signer-workflow "$repo/.github/workflows/test.yml" || exit 1
+  tar -xf "$file" || exit 1
+  cd paste-quantum-0.4.0 || exit 1
+  sh try.sh || exit 1
   pwd
 )
 ```

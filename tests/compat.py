@@ -64,6 +64,10 @@ if __name__ == "__main__":
     parser.add_argument("--peek", type=Path, required=True)
     parser.add_argument("releases", type=Path, nargs="+")
     args = parser.parse_args()
+    if len({p.resolve() for p in args.paste}) != len(args.paste):
+        parser.error("Use distinct Paste checkouts")
+    if len({r.name for r in args.releases}) != len(args.releases):
+        parser.error("Use distinct release versions")
     try:
         results = [exercise(p, args.peek, r) for p in args.paste for r in args.releases]
     except (ValueError, OSError, subprocess.SubprocessError) as error:
