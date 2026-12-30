@@ -31,6 +31,21 @@ class Distribution(unittest.TestCase):
                 self.assertEqual((folder / f"{package}.sha256").read_bytes(), lines.encode())
             self.assertIn(package, (ROOT / "README.md").read_text())
             bom = json.loads((build / "one" / f"{package}.cdx.json").read_text())
+            expected = {
+                "LICENSE",
+                "SECURITY.md",
+                "check.sh",
+                "add.sh",
+                "sums.sh",
+                "try.sh",
+                "rehearse.py",
+                "example/install.sh",
+                "example/install-without-check.sh",
+                "example/from-list.sh",
+                "example/release/tinycat-1.0.0",
+                "example/release/tinycat-1.0.0.minisig2",
+            }
+            self.assertEqual({c["name"] for c in bom["components"]}, expected)
             with tarfile.open(archive) as tar:
                 self.assertEqual(sorted(tar.getnames()), sorted(f"{package}/{c['name']}" for c in bom["components"]))
                 for info in tar:
@@ -57,22 +72,53 @@ class Distribution(unittest.TestCase):
         commands = readme.split("## Try Paste", 1)[1].split("```sh\n", 1)[1].split("```", 1)[0]
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for command in ("gh", "tar"):
-                stub = root / command
-                stub.write_text('#!/bin/sh\necho "$@" >>"$LOG"\n[ "$2" != "$FAIL" ]\n')
-                stub.chmod(0o755)
-            expected = [["release", "download"], ["release", "verify-asset"], ["attestation", "verify"]]
-            for fail, count in (("verify-asset", 2), ("verify", 3), ("download", 1), ("temp", 0)):
+            subprocess.run([sys.executable, ROOT / "release.py", root / "dist"], check=True)
+            version = (ROOT / "CHANGELOG.md").read_text().split("## ", 1)[1].split()[0]
+            repo = "xmpuspus/paste-quantum"
+            archive = f"paste-quantum-{version}.tar"
+            sha = "b" * 40
+            expected = [
+                f"release download v{version} --repo {repo} --pattern {archive}",
+                f"release verify-asset v{version} {archive} --repo {repo}",
+                f"api repos/{repo}/commits/v{version} --jq .sha",
+                (
+                    f"attestation verify {archive} --repo {repo} --source-digest {sha} --source-ref refs/heads/main "
+                    f"--signer-workflow {repo}/.github/workflows/test.yml"
+                ),
+            ]
+            stub = root / "gh"
+            stub.write_text("""#!/bin/sh
+set -eu
+echo "$*" >>"$LOG"
+[ "$1" != "$FAIL" ] && [ "$2" != "$FAIL" ] || exit 1
+case "$1 $2" in
+  "release download") cp "$SOURCE/$7" .;;
+  "api "*) echo "$SHA";;
+esac
+""")
+            stub.chmod(0o755)
+            for fail, count in (("verify-asset", 2), ("verify", 4), ("download", 1), ("api", 3), ("ok", 4), ("temp", 0)):
                 log = root / fail
                 log.touch()
-                env = dict(os.environ, PATH=f"{tmp}:{os.environ['PATH']}", LOG=str(log), FAIL=fail, TMPDIR=tmp)
+                env = dict(
+                    os.environ,
+                    PATH=f"{tmp}:{os.environ['PATH']}",
+                    LOG=str(log),
+                    FAIL=fail,
+                    TMPDIR=tmp,
+                    SOURCE=str(root / "dist"),
+                    SHA=sha,
+                    CDPATH=tmp,
+                )
                 if not count:
                     stub = root / "mktemp"
                     stub.write_text("#!/bin/sh\nexit 1\n")
                     stub.chmod(0o755)
-                done = subprocess.run(["sh", "-c", commands], env=env, cwd=tmp, check=False)
-                self.assertNotEqual(done.returncode, 0)
-                self.assertEqual([c.split()[:2] for c in log.read_text().splitlines()], expected[:count])
+                done = subprocess.run(["sh", "-c", commands], env=env, cwd=tmp, capture_output=True, text=True, check=False)
+                self.assertEqual(done.returncode == 0, fail == "ok", done.stderr)
+                self.assertEqual(log.read_text().splitlines(), expected[:count])
+                self.assertEqual("GOOD:" in done.stdout, fail == "ok")
+                self.assertEqual("BAD:" in done.stdout, fail == "ok")
 
     def test_release_number(self):
         from .compat import exercise
@@ -80,6 +126,8 @@ class Distribution(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             release = Path(tmp) / "0.5.2"
             release.mkdir()
+            with self.assertRaisesRegex(ValueError, "one versioned release list"):
+                exercise(ROOT, ROOT, release)
             (release / "peek-quantum-0.5.1.sha256").touch()
             with self.assertRaisesRegex(ValueError, "intended release"):
                 exercise(ROOT, ROOT, release)

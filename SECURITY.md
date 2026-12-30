@@ -24,7 +24,7 @@ Paste checks SLH-DSA-SHA2-128s signatures as defined in [FIPS 205](https://csrc.
 
 [Minisign 2](https://github.com/jedisct1/minisign) generates keys and signs files. It signs the SHA-256 digest and a comment that includes the filename. The check depends on SHA-256 collision resistance. Paste uses only public inputs, so the timing of the check cannot reveal a signing key.
 
-An independent cryptographer has yet to review Paste. Paste is not a FIPS-validated module. It does not appear on the NSA's CNSA 2.0 list. See [deployment considerations](docs/companies.md).
+An independent cryptographer has yet to review Paste. Paste is not a FIPS-validated module. It does not appear on the NSA's CNSA 2.0 list. See [deployment considerations](https://github.com/xmpuspus/paste-quantum/blob/v0.4.0/docs/companies.md).
 
 ## Sign releases in a private directory
 

@@ -18,7 +18,10 @@ def digest(path):
 
 
 def exercise(paste, peek, release, key=PEEK_KEY):
-    [manifest] = release.glob("peek-quantum-*.sha256")
+    manifests = list(release.glob("peek-quantum-*.sha256"))
+    if len(manifests) != 1:
+        raise ValueError("Expected one versioned release list")
+    manifest = manifests[0]
     match = re.fullmatch(r"peek-quantum-(\d+\.\d+\.\d+)\.sha256", manifest.name)
     if not match:
         raise ValueError("Expected one versioned release list")
@@ -61,5 +64,8 @@ if __name__ == "__main__":
     parser.add_argument("--peek", type=Path, required=True)
     parser.add_argument("releases", type=Path, nargs="+")
     args = parser.parse_args()
-    results = [exercise(p, args.peek, r) for p in args.paste for r in args.releases]
+    try:
+        results = [exercise(p, args.peek, r) for p in args.paste for r in args.releases]
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        parser.error(str(error))
     print(json.dumps(results, indent=2))

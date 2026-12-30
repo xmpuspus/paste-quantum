@@ -467,13 +467,14 @@ class TryIt(Folder):
 
     def run_try(self, root):
         # A trusted checkout must work from another directory without curl.
-        curl = self.script("#!/bin/sh\ntouch called\nexit 99\n", "curl")
+        curl = self.script('#!/bin/sh\ntouch "$TMPDIR/called"\nexit 99\n', "curl")
         curl.chmod(0o755)
         env = {**os.environ, "PATH": f"{self.dir}:{os.environ['PATH']}", "TMPDIR": str(self.dir)}
         return subprocess.run(["sh", root / "try.sh"], cwd=self.dir, env=env, capture_output=True, text=True, check=False, timeout=60)
 
     def test_both_answers(self):
         done = self.run_try(REPO)
+        self.assertFalse((self.dir / "called").exists())
         self.assertEqual(done.returncode, 0, done.stderr)
         # The answers must be in one stream with the numbered lines, or they show up in the wrong order.
         self.assertEqual(re.findall(r"^(1|2|GOOD|BAD)\b", done.stdout, re.MULTILINE), ["1", "GOOD", "2", "BAD"])

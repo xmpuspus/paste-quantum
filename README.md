@@ -34,7 +34,9 @@ Use a trusted [GitHub CLI](https://cli.github.com/) with release and attestation
   file=paste-quantum-0.4.0.tar
   gh release download v0.4.0 --repo "$repo" --pattern "$file"
   gh release verify-asset v0.4.0 "$file" --repo "$repo"
-  gh attestation verify "$file" --repo "$repo" --source-ref refs/heads/main \
+  commit=$(gh api "repos/$repo/commits/v0.4.0" --jq .sha)
+  test "${#commit}" = 40
+  gh attestation verify "$file" --repo "$repo" --source-digest "$commit" --source-ref refs/heads/main \
     --signer-workflow "$repo/.github/workflows/test.yml"
   tar -xf "$file"
   cd paste-quantum-0.4.0
@@ -43,7 +45,7 @@ Use a trusted [GitHub CLI](https://cli.github.com/) with release and attestation
 )
 ```
 
-The last line shows the new folder. GitHub checks the release and build records. Paste checks the signed example with the key in that archive. [Release files and independent checks](docs/distribution.md).
+The last line shows the new folder. Change into it before using `add.sh`. GitHub checks the release and build records. Paste checks the signed example with the key in that archive. [Release files and independent checks](docs/distribution.md).
 
 From a source checkout, run `sh demo/mirror.sh` with Minisign 2 installed to repeat the uv and ripgrep demo. It downloads both archives into a temporary directory without extracting or running them.
 
