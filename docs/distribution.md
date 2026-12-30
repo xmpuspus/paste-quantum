@@ -27,6 +27,8 @@ The uncompressed tar uses fixed permissions, ownership and time. The checksum li
 
 ## Prepare a release
 
+Confirm that GitHub release immutability is on before publishing. Only new releases get the signed release record.
+
 1. Update the version in `check.sh`, the changelog, tests and README. Run `sh example/make.sh`.
 2. Check the PR results for macOS, Linux, small images and Peek compatibility.
 3. After merge, wait for the test workflow on that commit. Download the `distribution` artifact from that run.
@@ -38,11 +40,11 @@ The weekly run follows current image tags. PR and release builds pin image diges
 
 ## Test a Peek upgrade offline
 
-Use trusted checkouts. Supply one folder per Peek release, with the script, bundle, checksum list and signature. A local copy stands in for the transfer. The test calls Peek's real upgrade script and checks the outputs. It never runs downloaded Peek code.
+Use trusted checkouts. Use a folder named for each version, with the script, bundle, checksum list and signature. A local copy stands in for the transfer. The test calls Peek's real upgrade script and checks the outputs. It never runs downloaded Peek code.
 
 ```sh
 python3 tests/compat.py --paste ../previous-paste --paste . --peek ../peek-quantum \
-  ../release-a ../release-b ../release-c
+  ../0.5.0 ../0.5.1 ../0.5.2
 ```
 
 Pin the Peek key in the test after checking it through an independent channel. Change it only during a reviewed rotation. The JSON records hashes of both helpers, the upgrade script, each list and the two files. Keep it with the release evidence.

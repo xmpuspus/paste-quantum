@@ -23,6 +23,8 @@ def exercise(paste, peek, release, key=PEEK_KEY):
     if not match:
         raise ValueError("Expected one versioned release list")
     version = match[1]
+    if version != release.name:
+        raise ValueError("The folder must match the intended release number")
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         curl = folder / "curl"

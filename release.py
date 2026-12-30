@@ -60,14 +60,14 @@ def build(dest):
         },
         "components": components,
     }
-    (dest / f"{name}.cdx.json").write_text(
-        json.dumps(bom, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    (dest / f"{name}.cdx.json").write_bytes(
+        (json.dumps(bom, indent=2, sort_keys=True) + "\n").encode()
     )
     lines = [
         f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n"
         for f in sorted(dest.iterdir())
     ]
-    (dest / f"{name}.sha256").write_text("".join(lines), encoding="ascii")
+    (dest / f"{name}.sha256").write_bytes("".join(lines).encode("ascii"))
 
 
 if __name__ == "__main__":

@@ -24,6 +24,11 @@ class Distribution(unittest.TestCase):
                 self.assertEqual(original.read_bytes(), (build / "two" / original.name).read_bytes())
             (archive,) = (build / "one").glob("*.tar")
             package = archive.stem
+            names = [f"{package}.{suffix}" for suffix in ("cdx.json", "tar")]
+            for folder in (build / "one", build / "two"):
+                self.assertEqual(sorted(p.name for p in folder.iterdir()), sorted([*names, f"{package}.sha256"]))
+                lines = "".join(f"{hashlib.sha256((folder / n).read_bytes()).hexdigest()}  {n}\n" for n in names)
+                self.assertEqual((folder / f"{package}.sha256").read_bytes(), lines.encode())
             self.assertIn(package, (ROOT / "README.md").read_text())
             bom = json.loads((build / "one" / f"{package}.cdx.json").read_text())
             with tarfile.open(archive) as tar:
@@ -54,10 +59,27 @@ class Distribution(unittest.TestCase):
             root = Path(tmp)
             for command in ("gh", "tar"):
                 stub = root / command
-                stub.write_text('#!/bin/sh\necho "$@" >>"$LOG"\n[ "$1" = release ] && [ "$2" = download ]\n')
+                stub.write_text('#!/bin/sh\necho "$@" >>"$LOG"\n[ "$2" != "$FAIL" ]\n')
                 stub.chmod(0o755)
-            env = dict(os.environ, PATH=f"{tmp}:{os.environ['PATH']}", LOG=str(root / "calls"), TMPDIR=tmp)
-            done = subprocess.run(["sh", "-c", commands], env=env, cwd=tmp, check=False)
-            self.assertNotEqual(done.returncode, 0)
-            calls = (root / "calls").read_text().splitlines()
-            self.assertEqual([c.split()[:2] for c in calls], [["release", "download"], ["release", "verify-asset"]])
+            expected = [["release", "download"], ["release", "verify-asset"], ["attestation", "verify"]]
+            for fail, count in (("verify-asset", 2), ("verify", 3), ("download", 1), ("temp", 0)):
+                log = root / fail
+                log.touch()
+                env = dict(os.environ, PATH=f"{tmp}:{os.environ['PATH']}", LOG=str(log), FAIL=fail, TMPDIR=tmp)
+                if not count:
+                    stub = root / "mktemp"
+                    stub.write_text("#!/bin/sh\nexit 1\n")
+                    stub.chmod(0o755)
+                done = subprocess.run(["sh", "-c", commands], env=env, cwd=tmp, check=False)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertEqual([c.split()[:2] for c in log.read_text().splitlines()], expected[:count])
+
+    def test_release_number(self):
+        from .compat import exercise
+
+        with tempfile.TemporaryDirectory() as tmp:
+            release = Path(tmp) / "0.5.2"
+            release.mkdir()
+            (release / "peek-quantum-0.5.1.sha256").touch()
+            with self.assertRaisesRegex(ValueError, "intended release"):
+                exercise(ROOT, ROOT, release)

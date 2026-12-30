@@ -22,12 +22,14 @@ From a trusted checkout, run `sh try.sh`. The demo runs offline and installs not
 
 ### First download
 
-Use a trusted [GitHub CLI](https://cli.github.com/) with release and attestation support. This example checks the archive before opening it. It stops on any error.
+Use a trusted [GitHub CLI](https://cli.github.com/) with release and attestation support. Sign in with `gh auth login` first. This example checks the archive before opening it. It stops on any error.
 
 ```sh
 (
   set -eu
-  cd "$(mktemp -d)"
+  work=$(mktemp -d)
+  unset CDPATH
+  cd "$work"
   repo=xmpuspus/paste-quantum
   file=paste-quantum-0.4.0.tar
   gh release download v0.4.0 --repo "$repo" --pattern "$file"
@@ -43,7 +45,7 @@ Use a trusted [GitHub CLI](https://cli.github.com/) with release and attestation
 
 The last line shows the new folder. GitHub checks the release and build records. Paste checks the signed example with the key in that archive. [Release files and independent checks](docs/distribution.md).
 
-Run `sh demo/mirror.sh` with Minisign 2 installed to repeat the uv and ripgrep demo. It downloads both archives into a temporary directory without extracting or running them.
+From a source checkout, run `sh demo/mirror.sh` with Minisign 2 installed to repeat the uv and ripgrep demo. It downloads both archives into a temporary directory without extracting or running them.
 
 ## Check a download
 
